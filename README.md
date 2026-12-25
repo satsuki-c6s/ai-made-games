@@ -4,6 +4,8 @@
 
 ブラウザで遊ぶ: https://satsuki-c6s.github.io/ai-made-games/
 
+総集編の動画: https://youtu.be/X_cPa4_ZB8I (15 本のゲームと、3D の日本の絶景を、続けて見られます)
+
 | ゲーム | 作った AI | 使った PC | 時間 | |
 |---|---|---|---|---|
 | [ころころ鏡もち](mochi/) | Qwen4-35B-A3B | RTX 5080 (16GB) の PC 1 台 | 10 時間 | [遊ぶ](https://satsuki-c6s.github.io/ai-made-games/mochi/) ・ [動画](https://youtu.be/F1IkjPSQrEA) |
