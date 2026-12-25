@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>雲間の灯台</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --ember: #ff8a4a; --peach: #f0b9c3; --dawn: #3a5f8f;
+    --moss: #7fa860; --iron: #6e5f55;
+  }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #2a3550; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .hidden { display: none !important; }
+
+  .overlay {
+    position: fixed; inset: 0; z-index: 10;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: #fff2e4; text-align: center;
+    background: radial-gradient(ellipse at center, rgba(42,53,80,0.25), rgba(42,53,80,0.55));
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
+    cursor: pointer; user-select: none;
+  }
+  .overlay .big {
+    font-size: clamp(40px, 9vw, 96px); font-weight: 700; letter-spacing: 0.18em;
+    text-shadow: 0 0 24px rgba(255,138,74,0.75), 0 0 60px rgba(240,185,195,0.4), 0 2px 4px rgba(0,0,0,0.5);
+    margin: 0 0 18px;
+  }
+  .overlay .sub { font-size: clamp(14px, 2.2vw, 20px); letter-spacing: 0.3em; opacity: 0.9; }
+  .overlay .hint { margin-top: 34px; font-size: 15px; opacity: 0.75; letter-spacing: 0.12em; }
+  .overlay .stats { margin-top: 14px; font-size: 16px; opacity: 0.85; }
+  /* overlay はひょいと出ないように softly fade in (I32「表示は滑らかに出て消える」) */
+  .overlay { animation: overlayin 0.4s ease; }
+  @keyframes overlayin { from { opacity: 0; } to { opacity: 1; } }
+  /* 消える時も滑らかに (I32 2周目): .out が付いたら 0.35 秒で透明度 0 へ。
+     pointer-events は none なので、消えかけの表示がクリックを塞がない。 */
+  .overlay.out { animation: overlayout 0.35s ease forwards; pointer-events: none; }
+  @keyframes overlayout { from { opacity: 1; } to { opacity: 0; } }
+  /* 項目ごとの立ち上がり (I32 2周目): intro と clear の行を順に滑らかに出す */
+  @keyframes risein { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  #intro .istage { animation: risein 0.55s cubic-bezier(0.16,1,0.3,1) 0.05s both; }
+  #intro .big { animation: risein 0.55s cubic-bezier(0.16,1,0.3,1) 0.14s both; }
+  #intro .stats { animation: risein 0.55s cubic-bezier(0.16,1,0.3,1) 0.26s both; }
+  #intro .sub { animation: risein 0.55s cubic-bezier(0.16,1,0.3,1) 0.34s both; }
+  #clear .cstat { animation: risein 0.5s cubic-bezier(0.16,1,0.3,1) both; }
+  #clear .cstat.d2 { animation-delay: 0.14s; }
+  #clear .cstat + .cstat { margin-top: 6px; }
+  /* 結果の画面 (I37 2周目): 統計をカード (印 + 数字 + 名前) で順に滑らかに出す。
+     勝ち (win) は暖色 (炉橙 → 金)・負け (lose) は寒色 (暁藍・地も少し暗め)。
+     同じパネルの形で光だけ変える (intro/clear の risein の流儀そのまま)。 */
+  #over .ostats { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 24px; max-width: 88vw; }
+  #over .ocard {
+    background: rgba(24, 33, 54, 0.66); border: 1px solid rgba(240, 185, 195, 0.32);
+    border-radius: 12px; padding: 12px 16px 10px; min-width: 104px;
+    backdrop-filter: blur(3px);
+    animation: risein 0.55s cubic-bezier(0.16,1,0.3,1) both;
+  }
+  #over .ocard:nth-child(2) { animation-delay: 0.09s; }
+  #over .ocard:nth-child(3) { animation-delay: 0.18s; }
+  #over .ocard:nth-child(4) { animation-delay: 0.27s; }
+  #over .ocard:nth-child(5) { animation-delay: 0.36s; }
+  #over .ocard:nth-child(6) { animation-delay: 0.45s; } /* 手持ちの金 (I05 4周目): 6 枚目も 順に */
+  #over .ocard .oicon { height: 28px; line-height: 0; margin-bottom: 6px; }
+  #over .ocard .onum { font-size: 27px; font-weight: 700; color: var(--peach); letter-spacing: 0.03em; }
+  #over .ocard .olab { font-size: 12px; letter-spacing: 0.2em; text-indent: 0.2em; opacity: 0.72; margin-top: 3px; }
+  #over .ostage { margin-top: 18px; font-size: 14px; letter-spacing: 0.24em; text-indent: 0.24em; opacity: 0.8; animation: risein 0.55s cubic-bezier(0.16,1,0.3,1) 0.54s both; }
+  /* 勝ち: 暖色の光 (灯台の光を守る側)。大きな表示とカードのふちが炉橙寄りに暖かる。 */
+  #over.win .big { color: #ffd9b0; text-shadow: 0 0 28px rgba(255,138,74,0.9), 0 0 72px rgba(255,217,176,0.5), 0 2px 4px rgba(0,0,0,0.5); }
+  #over.win .ocard { border-color: rgba(255,178,122,0.5); box-shadow: 0 0 18px rgba(255,138,74,0.16); }
+  #over.win .ocard .onum { color: #ffd9b0; }
+  /* 負け: 寒色の光 (灯台の光が消えた側)。地を少し暗くして大きな表示は淡い青。 */
+  #over.lose { background: radial-gradient(ellipse at center, rgba(28,36,58,0.4), rgba(15,21,38,0.72)); }
+  #over.lose .big { color: #c9d6ea; text-shadow: 0 0 22px rgba(58,95,143,0.85), 0 0 56px rgba(58,95,143,0.4), 0 2px 4px rgba(0,0,0,0.55); }
+  #over.lose .ocard { border-color: rgba(122,152,196,0.4); }
+  #over.lose .ocard .onum { color: #a9c1e0; }
+  /* intro のステージ番号 (装飾の線付き・I32 2周目) */
+  #intro .istage {
+    font-size: 14px; letter-spacing: 0.5em; text-indent: 0.5em; opacity: 0.85; margin-bottom: 16px;
+  }
+  #intro .istage::before, #intro .istage::after {
+    content: ""; display: inline-block; width: 46px; height: 1px; vertical-align: middle;
+    background: linear-gradient(90deg, rgba(255,217,176,0), rgba(255,217,176,0.75));
+    margin: 0 16px;
+  }
+  #intro .istage::after { transform: scaleX(-1); }
+  /* 波の始め・ボスが来たの大きな表示 (I32): 立ち → 保 → 消え (CSS animation で滑らか) */
+  #banner {
+    position: fixed; top: 24%; left: 50%; transform: translateX(-50%);
+    z-index: 8; pointer-events: none; text-align: center;
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
+    color: #fff2e4; opacity: 0;
+  }
+  #banner .bmain {
+    font-size: clamp(34px, 6.5vw, 72px); font-weight: 700; letter-spacing: 0.22em;
+    text-shadow: 0 0 22px rgba(255,138,74,0.75), 0 0 54px rgba(240,185,195,0.4), 0 2px 4px rgba(0,0,0,0.5);
+  }
+  #banner .bsub {
+    margin-top: 10px; font-size: clamp(14px, 2vw, 20px); letter-spacing: 0.3em; opacity: 0.92;
+    text-shadow: 0 1px 3px rgba(10, 14, 26, 0.85);
+  }
+  /* したの飾り線 (I32 2周目): 表示の立ち along に横へ伸びる (光は ART の色だけで) */
+  #banner .bline {
+    width: min(44vw, 400px); height: 2px; margin: 14px auto 0;
+    background: linear-gradient(90deg, rgba(255,138,74,0), rgba(255,178,122,0.85) 30%, rgba(255,217,176,0.95) 50%, rgba(255,178,122,0.85) 70%, rgba(255,138,74,0));
+    transform: scaleX(0);
+  }
+  #banner.show .bline { animation: blinegrow 1.1s cubic-bezier(0.16,1,0.3,1) 0.12s forwards; }
+  @keyframes blinegrow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  #banner.show { animation: bannerflow 2.6s cubic-bezier(0.16,1,0.3,1) forwards; }
+  #banner.boss .bmain {
+    color: #ffd9b0;
+    text-shadow: 0 0 26px rgba(255,90,58,0.8), 0 0 60px rgba(255,138,74,0.5), 0 2px 4px rgba(0,0,0,0.55);
+  }
+  #banner.boss.show { animation-duration: 3.4s; }
+  /* ボスの表示は保っている間、光がゆっくり脈動する (I32 2周目・
+     画面全体の点滅ではなく文字の光だけで点滅の決まりを守る) */
+  #banner.boss.show .bmain { animation: bosspulse 1.15s ease-in-out infinite; }
+  @keyframes bosspulse {
+    0%, 100% { text-shadow: 0 0 26px rgba(255,90,58,0.8), 0 0 60px rgba(255,138,74,0.5), 0 2px 4px rgba(0,0,0,0.55); }
+    50% { text-shadow: 0 0 38px rgba(255,90,58,0.95), 0 0 92px rgba(255,138,74,0.72), 0 2px 4px rgba(0,0,0,0.55); }
+  }
+  @keyframes bannerflow {
+    0% { opacity: 0; transform: translateX(-50%) translateY(10px) scale(0.96); }
+    12% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+    76% { opacity: 1; }
+    100% { opacity: 0; transform: translateX(-50%) translateY(-8px) scale(1.02); }
+  }
+  /* 一時停止の表示: 画面を隠し切らない薄い地 + 中央の文字。クリックは素通りさせて
+     一時停止中も置き場をクリックで選べるようにする (pointer-events: none)。 */
+  #paused { pointer-events: none; }
+  #paused .big { font-size: clamp(30px, 6vw, 60px); }
+  #paused .sub { margin-top: 6px; }
+
+  /* タイトル画面 (I35): 後ろの 3D (島々・灯台・雲の海) の上に、灯台の紋章と
+     回る光・流れる雲の形で題字を飾る。カメラはゆっくり回り、題字は灯台の光のグラデ。 */
+  /* 3 周目: タイトル専用の地。中央をやや暗くして題字を立たせ、真ん中の帯 (島々)
+     は明るく残して舞台を見せ、四隅を深めて絵に奥行きを出す。 */
+  #title {
+    overflow: hidden;
+    background: radial-gradient(ellipse at 50% 44%, rgba(28,36,58,0.38) 0%, rgba(28,36,58,0.14) 40%, rgba(22,28,46,0.58) 82%);
+  }
+  #title .tclouds { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  #title .tclouds i {
+    position: absolute; display: block; border-radius: 50%;
+    background: radial-gradient(ellipse at center, rgba(240,185,195,0.32), rgba(240,185,195,0) 70%);
+    filter: blur(6px);
+    animation: clouddrift linear infinite;
+  }
+  #title .tclouds i:nth-child(1) { width: 46vw; height: 16vh; left: -50vw; top: 16%; animation-duration: 46s; }
+  #title .tclouds i:nth-child(2) { width: 38vw; height: 13vh; left: -40vw; top: 56%; animation-duration: 62s; animation-delay: -18s; opacity: 0.8; }
+  #title .tclouds i:nth-child(3) { width: 52vw; height: 18vh; left: -55vw; top: 76%; animation-duration: 78s; animation-delay: -40s; opacity: 0.62; }
+  @keyframes clouddrift { from { transform: translateX(0); } to { transform: translateX(165vw); } }
+  /* 手前の雲の海 (I35 3 周目): 画面下の雲を 2 枚、 bigger で blur を強めて手前に置く。
+     後ろの 3D と题字のあいだに_depth_ が入り、地平の薄い帯が «海» として読める。 */
+  #title .tfg {
+    position: absolute; inset: 0; pointer-events: none; overflow: hidden;
+  }
+  #title .tfg i {
+    position: absolute; display: block; border-radius: 50%;
+    background: radial-gradient(ellipse at center, rgba(233,168,180,0.30), rgba(233,168,180,0) 70%);
+    filter: blur(10px);
+    animation: clouddrift linear infinite;
+  }
+  #title .tfg i:nth-child(1) { width: 72vw; height: 26vh; left: -76vw; top: 76%; animation-duration: 96s; }
+  #title .tfg i:nth-child(2) { width: 58vw; height: 22vh; left: -62vw; top: 88%; animation-duration: 124s; animation-delay: -52s; opacity: 0.85; }
+  /* 紋章: 島の灯台 (台座 + 石の塔 + 真鍮の帯 + 灯室 + 宝頂) と 2 向きの光の筋 */
+  /* 紋章は雲の上に座る (I35 3 周目): ふたつの雲の团を足して «雲間の» 灯台 として
+     読ませ、ゆっくり浮かせして舞台の雲と揃える。团は SVG より後ろに描く。 */
+  #title .temblem {
+    position: relative; width: 96px; height: 104px; margin-bottom: 12px;
+    animation: temblemFloat 7s ease-in-out infinite;
+  }
+  #title .temblem::before, #title .temblem::after {
+    content: ''; position: absolute; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(ellipse at center, rgba(246,220,225,0.5), rgba(246,220,225,0) 70%);
+    filter: blur(3px);
+  }
+  #title .temblem::before { left: -18px; bottom: -10px; width: 132px; height: 30px; }
+  #title .temblem::after { left: 6px; bottom: -2px; width: 84px; height: 20px; opacity: 0.8; }
+  @keyframes temblemFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+  #title .temblem .tlh { position: absolute; left: 10px; top: 0; filter: drop-shadow(0 0 10px rgba(255,138,74,0.45)); }
+  #title .tlh-glow { animation: tlhpulse 3.2s ease-in-out infinite; }
+  @keyframes tlhpulse { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
+  #title .tbeams {
+    position: absolute; left: 50%; top: 32px; width: 0; height: 0;
+    animation: beamsweep 9s linear infinite;
+  }
+  #title .tbeams span {
+    position: absolute; left: 0; top: 0; width: 150px; height: 34px; margin-top: -17px;
+    transform-origin: 0 50%;
+    background: linear-gradient(90deg, rgba(255,138,74,0.5), rgba(255,138,74,0) 85%);
+    clip-path: polygon(0 44%, 100% 0, 100% 100%, 0 56%);
+  }
+  #title .tbeams span:nth-child(2) { transform: rotate(180deg); }
+  @keyframes beamsweep { to { transform: rotate(360deg); } }
+  /* 題字: 灯台の光 (炉橙 → 桃雲 → 白) のグラデ + 光の影。
+     3 周目: 光のすじ (背景 2 枚目) を重ね、8.5 秒ごとに 1 回 文字の上を横断 する。
+     「灯台の光が 題字を 撫でる」飾り。白飛びは 文字の很小的な 面だけで 10% 未満。 */
+  #title .tname {
+    background-image:
+      linear-gradient(100deg, rgba(255,246,232,0) 42%, rgba(255,246,232,0.9) 50%, rgba(255,246,232,0) 58%),
+      linear-gradient(180deg, #fff6e8 18%, #ffd9b0 55%, #ff9a5c 92%);
+    background-size: 260% 100%, 100% 100%;
+    background-position: 130% 0, 0 0;
+    animation: tnamesheen 8.5s ease-in-out infinite;
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 18px rgba(255,138,74,0.5)) drop-shadow(0 2px 3px rgba(10,14,26,0.65));
+    margin: 0 0 10px;
+  }
+  @keyframes tnamesheen {
+    0% { background-position: 130% 0, 0 0; }
+    55%, 100% { background-position: -130% 0, 0 0; }
+  }
+  /* 読みと hint は 薄い地でも 読めるように 影を 付ける (I35 3 周目)。 */
+  #title .sub, #title .hint { text-shadow: 0 1px 3px rgba(10,14,26,0.7); }
+  /* hint は ゆっくり 脈動 して «始め方» への 目を 引く (I35 3 周目)。
+     画面全体の 点滅ではなく 1 行の opacity のみ (3.4 秒の ゆるい 周期)。 */
+  #title .hint { animation: hintPulse 3.4s ease-in-out infinite; }
+  @keyframes hintPulse { 0%, 100% { opacity: 0.62; } 50% { opacity: 0.95; } }
+  /* あそびかたへの入り口 (I35): 題字したのボタンで操作のパネルを開閉する。
+     ボタンとパネルのクリックではゲームを始めない (stopPropagation)。 */
+  #howtobtn {
+    margin-top: 22px; pointer-events: auto; cursor: pointer;
+    font-family: inherit; font-size: 14px; letter-spacing: 0.14em; color: #fff2e4;
+    padding: 7px 18px;
+    transition: border-color .18s ease, box-shadow .18s ease, transform .12s ease;
+  }
+  #howtobtn:hover {
+    transform: translateY(-1px); border-color: rgba(255,138,74,0.6);
+    box-shadow: 0 0 14px rgba(255,138,74,0.35);
+  }
+  /* あそびかたのパネル (I41): 目当て・操作・塔 4 種・敵の種類の説明。
+     長くなるので最大高さを超えたらパネル内でスクロールする (ホイールはカメラに渡さない)。 */
+  #howto {
+    margin-top: 14px; max-width: min(680px, 90vw);
+    max-height: clamp(180px, calc(100vh - 360px), 64vh); overflow-y: auto;
+    text-align: left; font-size: 14px; line-height: 1.8; pointer-events: auto; cursor: default;
+  }
+  /* 開く時のせいなめらかな出入り (I41 2周目): display の切り替えで animation が走る。 */
+  #howto:not(.hidden) { animation: howin 0.3s ease; }
+  @keyframes howin { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  #howto .ht-t { font-size: 13px; letter-spacing: 0.3em; opacity: 0.85; margin-bottom: 6px; text-align: center; }
+  /* めあての流れの図 (門 → 道と橋 → 灯台) とお金・命のchip (I41 2周目) */
+  #howto .ht-flow { margin: 6px 0 2px; text-align: center; }
+  #howto .ht-flow svg { max-width: 100%; height: auto; filter: drop-shadow(0 1px 3px rgba(10,14,26,0.5)); }
+  #howto .ht-chips { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-top: 8px; }
+  #howto .ht-chips span {
+    border: 1px solid rgba(240,185,195,0.3); border-radius: 999px;
+    padding: 1px 10px; font-size: 12px; color: #ffd9b0;
+    background: rgba(24,33,54,0.4); letter-spacing: 0.05em; white-space: nowrap;
+  }
+  #howto .ht-sec {
+    margin: 12px 0 4px; font-size: 12px; letter-spacing: 0.3em; color: var(--peach);
+    border-bottom: 1px solid rgba(240,185,195,0.28); padding-bottom: 2px;
+  }
+  #howto .ht-g { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 22px; }
+  /* キーの表示をキーキャップ風に (I41 3周目): 暁藍の淡い地 + 下のふち太めで
+     「押す物」だと分かる。色は 5 色の明度違いのまま。 */
+  #howto .ht-g b {
+    display: inline-block; margin-right: 7px; padding: 0 6px;
+    border: 1px solid rgba(240,185,195,0.4); border-bottom-width: 2px; border-radius: 5px;
+    background: rgba(58,95,143,0.3); color: #ffd9b0; font-weight: 600; font-size: 12px;
+    letter-spacing: 0.05em;
+  }
+  /* 流れの図の呼吸 (I41 3周目): 門の光膜と灯台の光の团が ゆっくり 脈动する。
+     画面全体の点滅ではなく SVG の 2 个の小さな面の opacity のみ (3.8 秒の周期)。 */
+  #howto .ht-flow .htp { animation: htPulse 3.8s ease-in-out infinite; }
+  #howto .ht-flow .htp2 { animation-delay: 1.9s; }
+  @keyframes htPulse { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.8; } }
+  /* 操作のグループ見出し (置きと attack / 波と速さ / カメラ / 仕組み・I41 2周目) */
+  #howto .ht-gt { margin: 9px 0 1px; font-size: 11px; letter-spacing: 0.2em; color: #ffd9b0; opacity: 0.78; }
+  /* スクロール残りの ▼ (I41 2周目): 下に達したら JS で .end が付いて薄くなる。 */
+  #howto .ht-more {
+    position: sticky; bottom: 0; margin: 10px -14px -8px; padding: 16px 0 7px;
+    text-align: center; font-size: 11px; letter-spacing: 0.22em; color: #ffd9b0;
+    background: linear-gradient(180deg, rgba(24,33,54,0), rgba(24,33,54,0.92) 60%);
+    pointer-events: none; transition: opacity 0.25s ease;
+  }
+  #howto .ht-more.end { opacity: 0; }
+  #howto .ht-d { margin-top: 4px; font-size: 13px; opacity: 0.9; letter-spacing: 0.04em; }
+  #howto .ht-row { display: flex; align-items: flex-start; gap: 9px; margin-top: 6px; }
+  #howto .ht-row svg { flex: 0 0 auto; margin-top: 3px; filter: drop-shadow(0 1px 2px rgba(10,14,26,0.6)); }
+  #howto .ht-nm { font-weight: 700; color: #ffd9b0; margin-right: 7px; white-space: nowrap; }
+  #howto .ht-cost { color: var(--ember); font-weight: 700; margin-right: 7px; white-space: nowrap; }
+  #howto .ht-note { margin-top: 6px; font-size: 12px; opacity: 0.8; letter-spacing: 0.04em; }
+  #howto .ht-close {
+    margin-top: 12px; text-align: center; font-size: 12px; letter-spacing: 0.22em; opacity: 0.75;
+  }
+
+  #hud {
+    position: fixed; inset: 0; z-index: 5; pointer-events: none;
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
+    color: #fff2e4;
+    text-shadow: 0 1px 2px rgba(10, 14, 26, 0.85); /* 明るい雲の上でも読めるように */
+  }
+  .panel {
+    background: rgba(24, 33, 54, 0.62); /* 暁藍を暗くした半透明の地 */
+    border: 1px solid rgba(240, 185, 195, 0.35);
+    border-radius: 10px; padding: 8px 14px;
+    backdrop-filter: blur(3px);
+  }
+  #stats { position: absolute; top: 14px; left: 14px; font-size: 16px; line-height: 1.7; }
+  #stats .row { white-space: nowrap; }
+  #stats b { color: var(--peach); font-weight: 600; }
+  #stats .warn { color: #ff6a4a; }
+  /* 命の最大値 (I19 3周目): 命の数の右に /20 を薄く (割合を数字でも読める) */
+  #stats .lmax { font-size: 12px; opacity: 0.6; margin-left: 1px; }
+  /* ステージ名 (I19 3周目): ステージ番号の下にステージの副題を薄く (STAGES から読む) */
+  #stats .sname { font-size: 12px; color: var(--peach); opacity: 0.78; letter-spacing: 0.16em; margin-top: -3px; }
+  /* 金の表示 (I05 3周目): transform を効かせるために inline-block。
+     お金が足りない時 (deny) は朱く震え・増える時 (pop) は少し大きく温かく弾む。
+     どちらも 0.5 秒以下の局所的な表示 (点滅の決まり)。 */
+  #money { display: inline-block; }
+  #money.deny { animation: moneydeny 0.45s ease-out; }
+  @keyframes moneydeny {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-3px); }
+    40% { transform: translateX(3px); }
+    60% { transform: translateX(-2px); }
+    80% { transform: translateX(2px); }
+  }
+  #money.pop { animation: moneypop 0.35s ease-out; }
+  @keyframes moneypop {
+    0% { transform: scale(1); }
+    35% { transform: scale(1.14); color: #ffd9a0; text-shadow: 0 0 8px rgba(255, 138, 74, 0.7); }
+    100% { transform: scale(1); }
+  }
+  /* 命の帯 (I05 2周目): 充填 = 命 / livesMax。割合で色が変わる (苔緑 → 炉橙 → 朱) */
+  #livesbar {
+    width: 150px; height: 5px; margin: 1px 0 5px;
+    border-radius: 3px; background: rgba(10, 14, 26, 0.55); overflow: hidden;
+  }
+  #livesfill {
+    height: 100%; width: 100%; border-radius: 3px; background: #7fa860;
+    transition: width 0.3s ease, background-color 0.3s ease;
+  }
+  #livesfill.mid { background: #ff8a4a; }
+  #livesfill.lowf { background: #ff5a4a; }
+  /* 命がわずか (I05 4周目): 帯がゆっくり朱く呼吸 (2.4 秒・帯自身の局所的な面だけ・
+     画面全体の点滅ではない)。hurt のルールより前に置いてある: 被弾の合図 (hurt) が
+     常に勝つので、命が減った瞬間の 0.65 秒の光が 常に 読める。 */
+  #livesbar.lowb { animation: barlow 2.4s ease-in-out infinite; }
+  @keyframes barlow {
+    0%, 100% { box-shadow: 0 0 0 rgba(255, 90, 74, 0); }
+    50% { box-shadow: 0 0 9px rgba(255, 90, 74, 0.5); }
+  }
+  /* 命が減った時 (I05 3周目): 帯が朱く光る (0.65 秒・局所的)。flashLives から呼ぶ。 */
+  #livesbar.hurt { animation: barhurt 0.65s ease-out; }
+  @keyframes barhurt {
+    0% { box-shadow: 0 0 0 rgba(255, 90, 74, 0); }
+    25% { box-shadow: 0 0 10px rgba(255, 90, 74, 0.85); }
+    100% { box-shadow: 0 0 0 rgba(255, 90, 74, 0); }
+  }
+  /* 命がわずか: 命の表示の文字だけが朱くゆっくり脈動 (画面全体の点滅ではない) */
+  #lives.low { color: #ff6a4a; animation: lowpulse 1.4s ease-in-out infinite; }
+  @keyframes lowpulse {
+    0%, 100% { text-shadow: 0 0 2px rgba(255, 90, 74, 0.35); }
+    50% { text-shadow: 0 0 9px rgba(255, 90, 74, 0.85); }
+  }
+  /* お金と命の浮き文字 (I05 2周目): 倒した時 +N・漏れた時 -N・波くりあ +20。
+     DOM のプール 14 個 + CSS animation だけ (毎フレームの計算なし・新しい物を作らない)。
+     pointer-events は none なのでクリックは素通りする。 */
+  #floats { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  #floats .float {
+    position: absolute; transform: translate(-50%, -50%);
+    font-size: 15px; font-weight: 700; opacity: 0; white-space: nowrap;
+    text-shadow: 0 1px 3px rgba(10, 14, 26, 0.9);
+  }
+  #floats .float.run { animation: floatup 0.95s ease-out forwards; }
+  #floats .float.gain { color: #ffd9a0; }
+  #floats .float.gain.run { text-shadow: 0 0 6px rgba(255, 138, 74, 0.55), 0 1px 3px rgba(10, 14, 26, 0.9); }
+  #floats .float.big { font-size: 20px; color: #ffc46a; }
+  #floats .float.loss { font-size: 19px; color: #ff6a4a; }
+  #floats .float.loss.run { text-shadow: 0 0 7px rgba(255, 90, 74, 0.6), 0 1px 3px rgba(10, 14, 26, 0.9); }
+  @keyframes floatup {
+    0% { opacity: 0; transform: translate(-50%, -50%) translateY(6px) scale(0.8); }
+    14% { opacity: 1; transform: translate(-50%, -50%) translateY(0) scale(1.05); }
+    100% { opacity: 0; transform: translate(-50%, -50%) translateY(-42px) scale(0.95); }
+  }
+  /* お金が増える時の小さな光の印 (金の表示の右で立ちのぼって消える・0.7 秒) */
+  #moneyfx { display:inline-block; vertical-align:-2px; margin-left:3px; opacity:0; filter: drop-shadow(0 0 3px rgba(255,138,74,0.75)); }
+  #moneyfx.gain { animation: moneygain 0.7s ease-out; }
+  @keyframes moneygain {
+    0% { opacity:0; transform: translateY(2px) scale(0.5); }
+    20% { opacity:1; transform: translateY(0) scale(1.2); }
+    100% { opacity:0; transform: translateY(-7px) scale(0.85); }
+  }
+  #stats .lhmark { vertical-align: -4px; margin-right: 5px; filter: drop-shadow(0 0 4px rgba(255,138,74,0.55)); }
+  #buildrow b { color: var(--ember); font-size: 18px; font-weight: 700; }
+  #buildrow.urgent b { color: #ff6a4a; }
+  #towerbar {
+    position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 10px; font-size: 15px;
+  }
+  /* 塔の板はクリックで選べる ( hud 全体は pointer-events:none のまま ) */
+  #towerbar .btn {
+    text-align: center; min-width: 118px; padding: 7px 10px 8px;
+    cursor: pointer; position: relative; pointer-events: auto;
+    user-select: none;
+    transition: transform .12s ease, box-shadow .18s ease, border-color .18s ease, opacity .18s ease;
+  }
+  #towerbar .btn:hover { transform: translateY(-2px); border-color: rgba(255, 138, 74, 0.6); }
+  #towerbar .btn .key {
+    position: absolute; top: 5px; left: 6px;
+    min-width: 17px; height: 17px; line-height: 16px; padding: 0 3px;
+    font-size: 11px; font-weight: 700; text-align: center;
+    color: #fff2e4; border: 1px solid rgba(240, 185, 195, 0.5);
+    border-radius: 4px; background: rgba(58, 95, 143, 0.6);
+  }
+  #towerbar .btn .nm { font-size: 16px; letter-spacing: 0.08em; margin-top: 1px; }
+  #towerbar .btn .cost { color: var(--peach); font-size: 13px; }
+  #towerbar .btn .cost b { color: var(--ember); font-size: 16px; font-weight: 700; }
+  /* お金が足りない額 (I20 3周目): 足りない時だけ updateHUD が書く (空なら非表示で高さは 揃わないが
+     板は 下中央の 1 行なので 挤めは ない)。dim の 中なので 朱は 抑えた 明るさに する。 */
+  #towerbar .btn .need { font-size: 11px; color: #ff9a80; margin-top: 1px; letter-spacing: 0.02em; }
+  #towerbar .btn .need:empty { display: none; }
+  #towerbar .btn .trait { font-size: 11px; opacity: 0.72; margin-top: 1px; letter-spacing: 0.02em; }
+  #towerbar .btn .tmark { display: block; margin: 0 auto 1px; }
+  /* かかえている塔 (マウスで選んだ) */
+  #towerbar .btn.armed {
+    transform: translateY(-3px);
+    border-color: var(--ember);
+    box-shadow: 0 0 0 1px rgba(255, 138, 74, 0.55), 0 0 18px rgba(255, 138, 74, 0.4);
+  }
+  #towerbar .btn.armed .key { background: var(--ember); color: #2a1a10; border-color: rgba(255, 224, 196, 0.85); }
+  #towerbar .btn.armed.icy { border-color: #a9c7e8; box-shadow: 0 0 0 1px rgba(169, 199, 232, 0.55), 0 0 18px rgba(169, 199, 232, 0.4); }
+  #towerbar .btn.armed.icy .key { background: #a9c7e8; color: #16233a; }
+  /* お金が足りない塔は暗くする */
+  #towerbar .btn.dim { opacity: 0.34; filter: saturate(0.45); cursor: not-allowed; }
+  #towerbar .btn.dim:hover { transform: none; border-color: rgba(240, 185, 195, 0.35); box-shadow: none; }
+  /* お金が足りない時に押した板 (I05 3周目): 朱く震う (0.45 秒・flashTowerBtn から) */
+  #towerbar .btn.deny { animation: btndeny 0.45s ease-out; border-color: rgba(255, 90, 74, 0.85); }
+  @keyframes btndeny {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-4px); }
+    50% { transform: translateX(4px); }
+    75% { transform: translateX(-2px); }
+  }
+  /* 置き場情報のカード (I19 2周目): 塔の印 + 段の pip + 強くする/売るを 1 行ずつ。
+     印は塔の板の SVG を clone して使う (main.js の TOWER_MARK_HTML)。 */
+  #slotinfo { position: absolute; bottom: 16px; left: 14px; font-size: 15px; min-width: 240px; }
+  #slotinfo .si-t { display: flex; align-items: center; gap: 7px; font-size: 15px; letter-spacing: 0.06em; }
+  #slotinfo .si-t svg { flex: 0 0 auto; filter: drop-shadow(0 1px 2px rgba(10, 14, 26, 0.6)); }
+  #slotinfo .si-t b { color: var(--peach); font-weight: 600; }
+  #slotinfo .si-pips { display: inline-flex; gap: 3px; margin: 0 2px; }
+  #slotinfo .si-pips i {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: rgba(240, 185, 195, 0.22); border: 1px solid rgba(240, 185, 195, 0.5);
+  }
+  #slotinfo .si-pips i.on {
+    background: var(--ember); border-color: #ffd9b0;
+    box-shadow: 0 0 5px rgba(255, 138, 74, 0.7);
+  }
+  #slotinfo .si-row { font-size: 13px; opacity: 0.92; margin-top: 3px; white-space: nowrap; }
+  #slotinfo .si-row b { color: var(--ember); font-weight: 700; }
+  #slotinfo .si-row b.poor { color: #ff6a4a; }
+  #slotinfo .si-row b.sell { color: var(--peach); }
+  /* 狙い方の名前の色 (I40 3周目): 頭の印と同じ色 (炉橙 / 桃雲 / 淡い青) */
+  #slotinfo .si-row b.aim0 { color: #ff8a4a; }
+  #slotinfo .si-row b.aim1 { color: #f0b9c3; }
+  #slotinfo .si-row b.aim2 { color: #a9c7e8; }
+  /* U 後の見通し (I19 3周目): 現在 → 次段 の矢印行。少しだけ小さい文字で幅をおさえる */
+  #slotinfo .si-up { font-size: 12.5px; letter-spacing: 0; }
+  #wavemsg {
+    position: absolute; top: 16%; left: 50%; transform: translateX(-50%);
+    font-size: clamp(18px, 3vw, 28px); letter-spacing: 0.25em;
+    text-shadow: 0 0 14px rgba(255,138,74,0.7);
+    transition: opacity 0.3s;
+  }
+  /* 次の波の予告 (I34): 準備の時間に 敵の印と数 を上中央に出す。
+     空の敵 (鳥) が来る時は 炉橙の「空から!」行ではっきり知らせる
+     (小さな文字の光のゆるい脈動だけで、画面全体の点滅ではない)。 */
+  #wavepreview {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    text-align: center; padding: 7px 18px 9px;
+  }
+  #wavepreview .wp-t {
+    font-size: 13px; letter-spacing: 0.34em; opacity: 0.85; margin-bottom: 4px;
+  }
+  #wavepreview .wp-e-row {
+    display: flex; gap: 16px; justify-content: center; align-items: center;
+  }
+  #wavepreview .wp-e {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 15px; white-space: nowrap;
+  }
+  #wavepreview .wp-e b { color: var(--peach); font-weight: 600; }
+  #wavepreview .wp-e.air b { color: var(--ember); }
+  #wavepreview .wp-air {
+    margin-top: 6px; font-size: 13px; letter-spacing: 0.08em; color: #ffd9b0;
+    text-shadow: 0 0 10px rgba(255,138,74,0.8);
+    animation: airmark 1.6s ease-in-out infinite;
+  }
+  @keyframes airmark { 0%, 100% { opacity: 0.72; } 50% { opacity: 1; } }
+  /* 波の名前と «初» の印 (I21 3周目): 表の note を見出しの下に出す。
+     まだ出ていない敵の種類には小さな «初» の枠 (静止・桃雲の地は薄く) を付けて
+     «次の波に新しい物が出る» を準備の時間に読ませる (画面全体の点滅ではない)。 */
+  #wavepreview .wp-note {
+    font-size: 13px; letter-spacing: 0.14em; color: var(--peach); opacity: 0.92; margin-bottom: 5px;
+  }
+  #wavepreview .wp-new {
+    font-style: normal; font-size: 10px; line-height: 1; padding: 2px 4px; margin-left: 3px;
+    border: 1px solid rgba(240, 185, 195, 0.75); border-radius: 7px;
+    color: #f6dce1; background: rgba(240, 185, 195, 0.12); vertical-align: 2px; white-space: nowrap;
+  }
+  #help { position: absolute; top: 14px; right: 14px; font-size: 12px; opacity: 0.65; line-height: 1.8; text-align: right; }
+  #buildbar {
+    position: absolute; bottom: 124px; left: 50%; transform: translateX(-50%);
+    font-size: 15px; letter-spacing: 0.08em; white-space: nowrap;
+  }
+  #buildbar b { color: var(--ember); font-size: 19px; font-weight: 700; }
+  #buildbar.urgent b { color: #ff6a4a; }
+  /* 緊迫の光 (I03 3周目): 残り 5 秒以下でパネルの文字の光だけがゆっくり脈動する
+     (局所的な面だけで、画面全体の点滅ではない)。 */
+  @keyframes urgentglow {
+    0%, 100% { text-shadow: 0 0 6px rgba(255,106,74,0.25); }
+    50% { text-shadow: 0 0 15px rgba(255,106,74,0.8); }
+  }
+  #buildbar.urgent { animation: urgentglow 1s ease-in-out infinite; }
+  /* 波の進みの点 (I03 3周目): ステージの波の数ぶんの点。くり上がり = 苔緑 / 今 = 炉橙く光る /
+     まだ = 薄い桃。上の状態パネルの波の表示の下に並ぶ (build / wave / paused の間だけ)。 */
+  #wavepips { display: flex; gap: 5px; margin-top: 3px; }
+  #wavepips i {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: rgba(240,185,195,0.14); border: 1px solid rgba(240,185,195,0.4);
+  }
+  #wavepips i.done { background: var(--moss); border-color: var(--moss); }
+  #wavepips i.cur {
+    background: var(--ember); border-color: var(--ember);
+    box-shadow: 0 0 8px rgba(255,138,74,0.85);
+  }
+  /* 準備の残り時間の帯 (I19 2周目): 残秒の beside に割合の帯 (数字だけより残り方が読める) */
+  #buildprog {
+    height: 4px; margin-top: 6px; border-radius: 2px;
+    background: rgba(10, 14, 26, 0.55); overflow: hidden;
+  }
+  #buildprogfill {
+    height: 100%; width: 100%; border-radius: 2px;
+    background: var(--ember); transition: width 0.2s linear, background-color 0.3s linear;
+  }
+  /* 帯の色を残秒ごとに段階 (I03 4周目): 余裕は苔緑 (calm) → 残り 10 秒は炉橙 (既定) →
+     残り 5 秒は朱 (urgent の下の規則)。数字だけより「残り方」が一目で読める。
+     色は 5 色の明度違いのまま (ART)。 */
+  #buildprogfill[data-stage="calm"] { background: var(--moss); }
+  #buildbar.urgent #buildprogfill { background: #ff6a4a; }
+  /* 速さの切り替え (I19 3周目): 1× / 2× の 2 分割ピル。選ばれている段が光る
+     (2× は炉橙く = I27 2周目から)。セグメントのクリックでその速さを直接選び
+     (ふちのクリックは切り替え = F と同じ)。クリックあと focus は残さない。 */
+  #speedv {
+    pointer-events: auto; cursor: pointer; display: inline-flex; gap: 2px; vertical-align: -3px;
+    padding: 1px; border: 1px solid rgba(240, 185, 195, 0.4); border-radius: 8px;
+    background: rgba(10, 14, 26, 0.45);
+  }
+  #speedv .sg {
+    padding: 0 8px; border-radius: 6px; font-size: 13px; font-weight: 700; line-height: 19px;
+    color: #fff2e4; opacity: 0.55;
+    transition: opacity .15s ease, background-color .15s ease, color .15s ease;
+  }
+  #speedv .sg:hover { opacity: 0.95; }
+  #speedv .sg.on { opacity: 1; background: rgba(240, 185, 195, 0.3); }
+  /* 2倍の時は炉橙く光らせて「今 2倍」が一目で分かるようにする (I27 2周目)。 */
+  #speedv.fast .sg.on {
+    background: var(--ember); color: #2a1a10;
+    box-shadow: 0 0 9px rgba(255, 138, 74, 0.55); text-shadow: none;
+  }
+  /* 速さが変わった時の小さな弾み (I27 3周目): 局所的な 0.35 秒 (画面全体の点滅ではない)。
+     #speedv は inline-flex なので transform が効く (#money の inline 問題とは違う)。 */
+  #speedv.pop { animation: spdpop 0.35s ease; }
+  @keyframes spdpop { 0% { transform: scale(1); } 35% { transform: scale(1.14); } 100% { transform: scale(1); } }
+  /* 波の進み (I03 2周目): 波の間に 場にいる数 / まだ出ていない数 と進捗の帯を
+     したの表示に出す (build の buildbar と同じ位置・phase で切り替わる)。 */
+  #wavebar {
+    position: absolute; bottom: 124px; left: 50%; transform: translateX(-50%);
+    width: min(430px, 56vw); text-align: center; padding: 8px 16px 10px;
+  }
+  #wavebar .wb-t { font-size: 15px; letter-spacing: 0.08em; white-space: nowrap; }
+  #wavebar .wb-t b { color: var(--peach); font-weight: 600; }
+  #waveprog {
+    height: 8px; margin-top: 7px;
+    border: 1px solid rgba(240,185,195,0.55); border-radius: 5px;
+    background: rgba(20,14,10,0.55); overflow: hidden;
+  }
+  #waveprogfill {
+    height: 100%; width: 0%; border-radius: 4px;
+    background: linear-gradient(90deg, var(--moss), var(--peach));
+    transition: width 0.2s linear;
+  }
+  /* ボスの体力の帯 (画面上・RULES): ステージ 3 のボスの波でだけ出す */
+  #bossbar {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    width: min(560px, 62vw); text-align: center; padding: 10px 16px 12px;
+  }
+  #bossbar .bname {
+    font-size: 15px; letter-spacing: 0.28em; margin-bottom: 7px;
+    text-shadow: 0 0 12px rgba(255,138,74,0.7);
+  }
+  #bosshpbg {
+    height: 13px; border: 1px solid rgba(240,185,195,0.55); border-radius: 7px;
+    background: rgba(20,14,10,0.55); overflow: hidden; position: relative;
+  }
+  /* 体力の段の印 (回 118): 75% = 過圧 (白桃の薄い印) ・ 50% = 暴走 (炉橙の強い印)。
+     「だんだん強くなる」を帯の上から読めるようにする (充填より手前に描画されないよう後から置く)。 */
+  #bosshpbg .bstick {
+    position: absolute; top: 0; bottom: 0; width: 2px;
+    background: rgba(255,242,228,0.5);
+  }
+  #bosshpbg .bstick.rage { background: rgba(255,138,74,0.85); }
+  #bosshpfill {
+    height: 100%; width: 100%; border-radius: 6px;
+    background: var(--moss); transition: width 0.15s linear;
+  }
+  /* ボスの型の表示 (回 26): 蒸気で塔が止まる間と 暴走中を帯の下に出す */
+  #bossnote {
+    font-size: 13px; letter-spacing: 0.14em; margin-top: 7px;
+    color: #ffe3c2; text-shadow: 0 0 10px rgba(255,138,74,0.55);
+  }
+  #bossnote.rage { color: #ff9a70; text-shadow: 0 0 12px rgba(255,90,58,0.7); }
+</style>
+<script type="importmap">
+{ "imports": {
+    "three": "./vendor/three/three.module.js",
+    "three/addons/": "./vendor/three/addons/"
+} }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="stats" class="panel">
+    <div class="row">
+      <svg class="lhmark" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+        <g stroke="#ff8a4a" stroke-width="1.6" stroke-linecap="round" opacity="0.9">
+          <path d="M3.4 7.4 L6.6 8.6"/><path d="M20.6 7.4 L17.4 8.6"/><path d="M12 2.8 L12 5"/>
+        </g>
+        <path d="M9.2 9.6 L14.8 9.6 L16.2 20.6 L7.8 20.6 Z" fill="#d8cfc2"/>
+        <path d="M9.9 12.6 L14.1 12.6 L14.4 15.2 L9.6 15.2 Z" fill="#6e5f55" opacity="0.4"/>
+        <rect x="9.6" y="6.4" width="4.8" height="3.2" rx="0.6" fill="#ff8a4a"/>
+        <path d="M9 6.4 L12 3.8 L15 6.4 Z" fill="#c08a4f"/>
+        <rect x="7.2" y="20" width="9.6" height="1.7" rx="0.85" fill="#6e5f55"/>
+      </svg>命 <b id="lives">20</b><span id="livesmax" class="lmax"> / 20</span> ／ お金 <b id="money">150</b><svg id="moneyfx" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M8 0.8 L9.5 6.5 L15.2 8 L9.5 9.5 L8 15.2 L6.5 9.5 L0.8 8 L6.5 6.5 Z" fill="#ff8a4a"/></svg>
+    </div>
+    <div id="livesbar" aria-hidden="true"><div id="livesfill"></div></div>
+    <div class="row"><b id="stage">ステージ 1</b> ・ 波 <b id="wave">1 / 8</b> ・ 速さ <span id="speedv" class="seg" title="F でも切り替えられる"><span class="sg on" id="spd1" data-s="1">1×</span><span class="sg" id="spd2" data-s="2">2×</span></span></div>
+    <div class="row sname" id="stagenm"></div>
+    <div id="wavepips" class="row hidden" aria-hidden="true"></div>
+    <div class="row hidden" id="buildrow">準備 <b id="buildleft">20</b> 秒</div>
+  </div>
+  <div id="help" class="panel">
+    Tab 置き場 ／ 1〜4・したの塔の板で置く ／ U 強くする ／ X 売る ／ T 狙い方<br>
+    N・Space 波を呼ぶ ／ F 速さ ／ M 音の消し・戻し<br>
+    WASD カメラ ／ Q・E 回転 ／ Esc 一時停止
+  </div>
+  <div id="towerbar">
+    <div class="btn panel" id="towerbtn1" data-type="1">
+      <div class="key">1</div>
+      <svg class="tmark" viewBox="0 0 32 32" width="34" height="34" aria-hidden="true">
+        <path d="M9 27.5 H23 L21.4 23.5 H10.6 Z" fill="#8d8073"/>
+        <rect x="14.1" y="12" width="3.8" height="11.5" fill="#a9825b"/>
+        <rect x="12.4" y="15.2" width="7.2" height="1.7" rx="0.85" fill="#c08a4f"/>
+        <rect x="11.4" y="7.4" width="9.2" height="5.2" rx="1.5" fill="#c08a4f"/>
+        <path d="M20.6 10 H26.4" stroke="#ff8a4a" stroke-width="2.1" stroke-linecap="round"/>
+        <path d="M29.4 10 L24.6 7.2 V12.8 Z" fill="#ff8a4a"/>
+        <path d="M13.4 9.2 H18.6" stroke="#ffd9b0" stroke-width="1.2" stroke-linecap="round" opacity="0.85"/>
+      </svg>
+      <div class="nm">連針塔</div>
+      <div class="cost"><b>50</b> 金</div>
+      <div class="need" id="towerneed1"></div>
+      <div class="trait">速く撃つ ・ 空も撃つ</div>
+    </div>
+    <div class="btn panel" id="towerbtn2" data-type="2">
+      <div class="key">2</div>
+      <svg class="tmark" viewBox="0 0 32 32" width="34" height="34" aria-hidden="true">
+        <path d="M8 27.5 H24 L22.4 23 H9.6 Z" fill="#8d8073"/>
+        <rect x="10.2" y="14" width="11.6" height="9" rx="1.8" fill="#c08a4f"/>
+        <circle cx="13.1" cy="18.4" r="1.05" fill="#6e5f55"/>
+        <circle cx="18.9" cy="18.4" r="1.05" fill="#6e5f55"/>
+        <path d="M11.4 14.6 H20.6" stroke="#e0b184" stroke-width="1.2" stroke-linecap="round" opacity="0.7"/>
+        <path d="M19.2 15.4 L25.6 10.2" stroke="#c08a4f" stroke-width="3.6" stroke-linecap="round"/>
+        <circle cx="26.4" cy="9.5" r="2.3" fill="#ff8a4a"/>
+      </svg>
+      <div class="nm">爆破塔</div>
+      <div class="cost"><b>90</b> 金</div>
+      <div class="need" id="towerneed2"></div>
+      <div class="trait">まとめて爆ぜる ・ 地上だけ</div>
+    </div>
+    <div class="btn panel icy" id="towerbtn3" data-type="3">
+      <div class="key">3</div>
+      <svg class="tmark" viewBox="0 0 32 32" width="34" height="34" aria-hidden="true">
+        <path d="M9 27.5 H23 L21.4 23.5 H10.6 Z" fill="#8d8073"/>
+        <path d="M11.8 23.5 L14.8 16.4 M20.2 23.5 L17.2 16.4 M16 23.5 L16 16.4" stroke="#a9825b" stroke-width="1.7" stroke-linecap="round"/>
+        <path d="M16 4.6 L21.2 12.4 L16 20.2 L10.8 12.4 Z" fill="#a9c7e8"/>
+        <path d="M16 4.6 L16 20.2" stroke="#e8f2ff" stroke-width="1.1" opacity="0.85"/>
+        <path d="M10.8 12.4 L21.2 12.4" stroke="#e8f2ff" stroke-width="1.1" opacity="0.5"/>
+        <path d="M6.6 8.4 L9.4 11.2 M25.4 8.4 L22.6 11.2" stroke="#cfe4ff" stroke-width="1.3" stroke-linecap="round" opacity="0.75"/>
+      </svg>
+      <div class="nm">霜塔</div>
+      <div class="cost"><b>70</b> 金</div>
+      <div class="need" id="towerneed3"></div>
+      <div class="trait">足を遅くする ・ 傷は小さい</div>
+    </div>
+    <div class="btn panel icy" id="towerbtn4" data-type="4">
+      <div class="key">4</div>
+      <svg class="tmark" viewBox="0 0 32 32" width="34" height="34" aria-hidden="true">
+        <path d="M9 27.5 H23 L21.4 23.5 H10.6 Z" fill="#8d8073"/>
+        <rect x="14.4" y="13" width="3.2" height="10.5" fill="#a9825b"/>
+        <ellipse cx="16" cy="17.6" rx="7.2" ry="2.3" fill="none" stroke="#c08a4f" stroke-width="1.5" transform="rotate(-16 16 17.6)"/>
+        <ellipse cx="16" cy="14.2" rx="5.6" ry="1.8" fill="none" stroke="#c08a4f" stroke-width="1.3" transform="rotate(14 16 14.2)" opacity="0.85"/>
+        <circle cx="16" cy="7.6" r="3.1" fill="#cfe4ff"/>
+        <path d="M17.6 4.4 L13.4 9.6 H16 L15 12.6 L19.2 7.4 H16.6 Z" fill="#ff8a4a" opacity="0.92"/>
+      </svg>
+      <div class="nm">雷導塔</div>
+      <div class="cost"><b>110</b> 金</div>
+      <div class="need" id="towerneed4"></div>
+      <div class="trait">雷が跳ねる ・ 硬い敵に強い</div>
+    </div>
+  </div>
+  <div id="slotinfo" class="panel">Tab で置き場を選ぶ</div>
+  <div id="wavepreview" class="panel hidden"></div>
+  <div id="buildbar" class="panel hidden">
+    <span>したの準備 <b id="bbleft">20</b> 秒 ・ N / Space で早く呼ぶ</span>
+    <div id="buildprog" aria-hidden="true"><div id="buildprogfill"></div></div>
+  </div>
+  <div id="wavebar" class="panel hidden">
+    <div class="wb-t" id="wavetext"></div>
+    <div id="waveprog"><div id="waveprogfill"></div></div>
+  </div>
+  <div id="bossbar" class="panel hidden">
+    <div class="bname">ゼンマイの巨像</div>
+    <div id="bosshpbg"><div id="bosshpfill"></div><div class="bstick" style="left:75%"></div><div class="bstick rage" style="left:50%"></div></div>
+    <div id="bossnote" class="hidden"></div>
+  </div>
+  <div id="wavemsg"></div>
+  <div id="floats" aria-hidden="true"></div>
+</div>
+
+<div id="title" class="overlay">
+  <div class="tclouds" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="tfg" aria-hidden="true"><i></i><i></i></div>
+  <div class="temblem" aria-hidden="true">
+    <div class="tbeams"><span></span><span></span></div>
+    <svg class="tlh" viewBox="0 0 48 64" width="76" height="101">
+      <defs>
+        <radialGradient id="tlhglow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#ff8a4a" stop-opacity="0.85"/>
+          <stop offset="100%" stop-color="#ff8a4a" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <circle class="tlh-glow" cx="24" cy="19" r="15" fill="url(#tlhglow)"/>
+      <path d="M9 60 L39 60 L34.5 52 L13.5 52 Z" fill="#6e5f55"/>
+      <path d="M17 52 L31 52 L29 26 L19 26 Z" fill="#d8cfc2"/>
+      <path d="M18.3 44 L29.7 44 L30 46.4 L18 46.4 Z" fill="#c08a4f"/>
+      <path d="M18.8 36 L29.2 36 L29.5 38.4 L18.5 38.4 Z" fill="#c08a4f"/>
+      <rect x="16.6" y="22.6" width="14.8" height="3.4" rx="1.2" fill="#c08a4f"/>
+      <rect x="19.4" y="14.6" width="9.2" height="8" rx="1" fill="#ff8a4a"/>
+      <path d="M18.2 14.6 L24 9.2 L29.8 14.6 Z" fill="#c08a4f"/>
+      <circle cx="24" cy="7.8" r="1.6" fill="#ffd9b0"/>
+    </svg>
+  </div>
+  <h1 class="big tname">雲間の灯台</h1>
+  <div class="sub">くもまのとうだい</div>
+  <div class="hint">クリック か Enter ではじめる</div>
+  <button id="howtobtn" class="panel" type="button">あそびかた (H)</button>
+  <div id="howto" class="panel hidden">
+    <div class="ht-t">あそびかた</div>
+
+    <div class="ht-sec">めあて</div>
+    <div class="ht-flow" aria-hidden="true">
+      <svg viewBox="0 0 340 74" width="340" height="74">
+        <!-- 雲の門 -->
+        <ellipse class="htp" cx="32" cy="33" rx="13" ry="15" fill="#f0b9c3" opacity="0.5"/>
+        <path d="M13 29 Q32 7 51 29" stroke="#6e5f55" stroke-width="4" fill="none"/>
+        <rect x="13" y="28" width="5.5" height="30" rx="1.5" fill="#6e5f55"/>
+        <rect x="45.5" y="28" width="5.5" height="30" rx="1.5" fill="#6e5f55"/>
+        <path d="M26 33 Q32 27 38 33" stroke="#ffd9b0" stroke-width="1.4" fill="none" opacity="0.8"/>
+        <!-- 矢印 -->
+        <path d="M72 28 L80 35 L72 42" stroke="#f0b9c3" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
+        <!-- 道と橋 (歩み手の粒が乗る) -->
+        <path d="M92 50 C 122 38, 148 58, 196 44" stroke="#9a8a76" stroke-width="5" fill="none" stroke-linecap="round"/>
+        <path d="M104 55 L120 51 M132 57 L148 53 M160 55 L176 51" stroke="#6e5f55" stroke-width="2" stroke-linecap="round" opacity="0.7"/>
+        <circle cx="108" cy="45" r="3.2" fill="#c08a4f"/>
+        <circle cx="136" cy="47" r="3.2" fill="#c08a4f"/>
+        <circle cx="164" cy="49" r="3.2" fill="#c08a4f"/>
+        <circle cx="190" cy="42" r="3.2" fill="#e0b184"/>
+        <!-- 道を 歩く粒 (I41 3周目): 門から灯台へ ゆっくり 進む (7 秒の周期) -->
+        <circle r="3.6" fill="#ffd9b0">
+          <animateMotion dur="7s" repeatCount="indefinite" path="M92 50 C 122 38, 148 58, 196 44"/>
+        </circle>
+        <!-- 矢印 -->
+        <path d="M212 28 L220 35 L212 42" stroke="#f0b9c3" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
+        <!-- 空の灯台 -->
+        <circle class="htp htp2" cx="298" cy="22" r="9" fill="#ff8a4a" opacity="0.22"/>
+        <path d="M284 60 L291 30 L305 30 L312 60 Z" fill="#8d8073"/>
+        <path d="M288.5 44 L307.5 44 M290 37 L306 37" stroke="#c08a4f" stroke-width="1.6"/>
+        <rect x="291" y="19" width="14" height="10" rx="2" fill="#ff8a4a"/>
+        <path d="M289 19 L298 10 L307 19 Z" fill="#c08a4f"/>
+        <path d="M298 10 L298 6" stroke="#c08a4f" stroke-width="1.6" stroke-linecap="round"/>
+        <!-- 名前 -->
+        <text x="32" y="71" text-anchor="middle" font-size="10" fill="#ffd9b0" letter-spacing="1">雲の門</text>
+        <text x="144" y="71" text-anchor="middle" font-size="10" fill="#ffd9b0" letter-spacing="1">道と橋</text>
+        <text x="298" y="71" text-anchor="middle" font-size="10" fill="#ffd9b0" letter-spacing="1">空の灯台</text>
+      </svg>
+    </div>
+    <div class="ht-d">敵は雲の門から出て、道に沿って空の灯台へ向かいます。道のそばの置き場に塔を置いて、群れを灯台に着く前に止めましょう。命は 20 — 敵が灯台に着くと減ります (歩き手・鳥・スライムは 1・ゴーレムは 3)。命が 0 になると負けです。敵を倒すと、波をくりあすと、お金が増えます。塔を置く・強くする (Lv3 まで) のに使ってください。ステージ 2 では道が 2 本に分かれ、鳥は空の道を飛びます。ステージ 3 つをくり上がり、最後のステージの終わりに出る巨像を倒すと勝ちです。</div>
+    <div class="ht-chips" aria-hidden="true">
+      <span>命 20</span><span>はじめのお金 150</span><span>波 くりあし +20</span><span>売る と 半分戻る</span>
+    </div>
+
+    <div class="ht-sec">そうさ</div>
+    <div class="ht-gt">おくと 攻める</div>
+    <div class="ht-g">
+      <span><b>Tab / クリック</b> 置き場を選ぶ</span>
+      <span><b>1〜4</b> 塔を置く</span>
+      <span><b>U</b> 塔を強くする</span>
+      <span><b>X</b> 塔を売る</span>
+      <span><b>T</b> 塔の狙い方 (先頭・一番強い・一番近い ・ 塔の頭に印が出る)</span>
+    </div>
+    <div class="ht-gt">波と 速さ</div>
+    <div class="ht-g">
+      <span><b>N / Space</b> 波を呼ぶ</span>
+      <span><b>F</b> 速さ 1× / 2× (速さの表示のクリックでも)</span>
+    </div>
+    <div class="ht-gt">カメラ</div>
+    <div class="ht-g">
+      <span><b>WASD / 矢印</b> カメラを動かす</span>
+      <span><b>Q / E</b> カメラを回す</span>
+      <span><b>ホイール</b> 寄る / 離れる</span>
+    </div>
+    <div class="ht-gt">仕組み</div>
+    <div class="ht-g">
+      <span><b>Esc</b> 一時停止</span>
+      <span><b>M</b> 音を消す / 戻す</span>
+      <span><b>H</b> この パネルを 開く / 閉じる</span>
+    </div>
+
+    <div class="ht-sec">塔 (4 種)</div>
+    <div class="ht-row">
+      <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">
+        <path d="M9 27.5 H23 L21.4 23.5 H10.6 Z" fill="#8d8073"/>
+        <rect x="14.1" y="12" width="3.8" height="11.5" fill="#a9825b"/>
+        <rect x="12.4" y="15.2" width="7.2" height="1.7" rx="0.85" fill="#c08a4f"/>
+        <rect x="11.4" y="7.4" width="9.2" height="5.2" rx="1.5" fill="#c08a4f"/>
+        <path d="M20.6 10 H26.4" stroke="#ff8a4a" stroke-width="2.1" stroke-linecap="round"/>
+        <path d="M29.4 10 L24.6 7.2 V12.8 Z" fill="#ff8a4a"/>
+        <path d="M13.4 9.2 H18.6" stroke="#ffd9b0" stroke-width="1.2" stroke-linecap="round" opacity="0.85"/>
+      </svg>
+      <div><span class="ht-nm">連針塔</span><span class="ht-cost">50 金</span>速く針を撃つ。地上も空も撃てる。安い。</div>
+    </div>
+    <div class="ht-row">
+      <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">
+        <path d="M8 27.5 H24 L22.4 23 H9.6 Z" fill="#8d8073"/>
+        <rect x="10.2" y="14" width="11.6" height="9" rx="1.8" fill="#c08a4f"/>
+        <circle cx="13.1" cy="18.4" r="1.05" fill="#6e5f55"/>
+        <circle cx="18.9" cy="18.4" r="1.05" fill="#6e5f55"/>
+        <path d="M11.4 14.6 H20.6" stroke="#e0b184" stroke-width="1.2" stroke-linecap="round" opacity="0.7"/>
+        <path d="M19.2 15.4 L25.6 10.2" stroke="#c08a4f" stroke-width="3.6" stroke-linecap="round"/>
+        <circle cx="26.4" cy="9.5" r="2.3" fill="#ff8a4a"/>
+      </svg>
+      <div><span class="ht-nm">爆破塔</span><span class="ht-cost">90 金</span>砲弾が着弾した所の周りにまとめて爆ぜる。地上だけ。</div>
+    </div>
+    <div class="ht-row">
+      <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">
+        <path d="M9 27.5 H23 L21.4 23.5 H10.6 Z" fill="#8d8073"/>
+        <path d="M11.8 23.5 L14.8 16.4 M20.2 23.5 L17.2 16.4 M16 23.5 L16 16.4" stroke="#a9825b" stroke-width="1.7" stroke-linecap="round"/>
+        <path d="M16 4.6 L21.2 12.4 L16 20.2 L10.8 12.4 Z" fill="#a9c7e8"/>
+        <path d="M16 4.6 L16 20.2" stroke="#e8f2ff" stroke-width="1.1" opacity="0.85"/>
+        <path d="M10.8 12.4 L21.2 12.4" stroke="#e8f2ff" stroke-width="1.1" opacity="0.5"/>
+        <path d="M6.6 8.4 L9.4 11.2 M25.4 8.4 L22.6 11.2" stroke="#cfe4ff" stroke-width="1.3" stroke-linecap="round" opacity="0.75"/>
+      </svg>
+      <div><span class="ht-nm">霜塔</span><span class="ht-cost">70 金</span>霜の輪を放って周りの敵の足を遅くする。傷は小さい。</div>
+    </div>
+    <div class="ht-row">
+      <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">
+        <path d="M9 27.5 H23 L21.4 23.5 H10.6 Z" fill="#8d8073"/>
+        <rect x="14.4" y="13" width="3.2" height="10.5" fill="#a9825b"/>
+        <ellipse cx="16" cy="17.6" rx="7.2" ry="2.3" fill="none" stroke="#c08a4f" stroke-width="1.5" transform="rotate(-16 16 17.6)"/>
+        <ellipse cx="16" cy="14.2" rx="5.6" ry="1.8" fill="none" stroke="#c08a4f" stroke-width="1.3" transform="rotate(14 16 14.2)" opacity="0.85"/>
+        <circle cx="16" cy="7.6" r="3.1" fill="#cfe4ff"/>
+        <path d="M17.6 4.4 L13.4 9.6 H16 L15 12.6 L19.2 7.4 H16.6 Z" fill="#ff8a4a" opacity="0.92"/>
+      </svg>
+      <div><span class="ht-nm">雷導塔</span><span class="ht-cost">110 金</span>雷が近くの敵へ次々に跳ねる。硬い敵に強い。</div>
+    </div>
+    <div class="ht-note">どの塔も U で Lv3 まで強くなれます。段ごとに範囲と強さが増え、形も育ちます。</div>
+
+    <div class="ht-sec">敵の種類</div>
+    <div class="ht-row">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <path d="M8.5 19.5 V21.6 M14 19.5 V21.6" stroke="#6e5f55" stroke-width="2" stroke-linecap="round"/>
+        <rect x="6" y="11" width="12" height="8.6" rx="2" fill="#c08a4f"/>
+        <rect x="8.2" y="7.6" width="5.2" height="3.6" rx="1.2" fill="#a9825b"/>
+        <circle cx="16.9" cy="8.5" r="3.1" fill="none" stroke="#e0b184" stroke-width="1.5"/>
+        <path d="M16.9 4.1 V5.4 M16.9 11.6 V12.9 M12.5 8.5 H13.8 M20 8.5 H21.3" stroke="#e0b184" stroke-width="1.4" stroke-linecap="round"/>
+        <circle cx="16.9" cy="8.5" r="0.9" fill="#6e5f55"/>
+      </svg>
+      <div><span class="ht-nm">ゼンマイの歩き手</span>ばねと歯車のでき物。数が多い。道の上を歩いて灯台へ向かう。</div>
+    </div>
+    <div class="ht-row">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <path d="M11 12.5 L3.5 5.5 L11.5 10.5 Z" fill="#e0b184"/>
+        <path d="M13 12.5 L20.5 5.5 L12.5 10.5 Z" fill="#e0b184"/>
+        <ellipse cx="12" cy="14.2" rx="4.6" ry="3.2" fill="#c08a4f"/>
+        <path d="M16.4 13.1 L20.6 14.4 L16.4 15.9 Z" fill="#ff8a4a"/>
+        <circle cx="12" cy="14.2" r="1.5" fill="#6e5f55"/>
+        <path d="M9.8 17.6 L8.8 20.4 M13.2 17.6 L14.2 20.4" stroke="#a9825b" stroke-width="1.3" stroke-linecap="round"/>
+      </svg>
+      <div><span class="ht-nm">ゼンマイの鳥</span>空を飛ぶ。速い。爆破塔と霜塔は撃てない (連針塔と雷導塔が撃つ)。</div>
+    </div>
+    <div class="ht-row">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <circle cx="7.1" cy="15.6" r="3.4" fill="#f0b9c3"/>
+        <circle cx="16.9" cy="15.6" r="3.4" fill="#f0b9c3"/>
+        <circle cx="12" cy="13.8" r="5.2" fill="#f6dce1"/>
+        <circle cx="12" cy="7.7" r="2.6" fill="#f6dce1"/>
+        <circle cx="9.2" cy="11.2" r="1.1" fill="#fff2e4" opacity="0.8"/>
+      </svg>
+      <div><span class="ht-nm">雲のスライム</span>雲の粒の集まり。跳ねて進む。倒すと小さなスライム 2 つに分かれる。</div>
+    </div>
+    <div class="ht-row">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <path d="M6.6 21.6 L5.6 15.6 L10 14.2 L11 21.6 Z" fill="#5a4e45"/>
+        <path d="M13 21.6 L14 14.2 L18.4 15.6 L17.4 21.6 Z" fill="#6e5f55"/>
+        <path d="M5 15.2 L7 8.6 L17 8.6 L19 15.2 L12 17.2 Z" fill="#8d8073"/>
+        <path d="M9 8.2 L10 3.6 L15 4.1 L15.6 8.2 Z" fill="#6e5f55"/>
+        <circle cx="8.6" cy="12.2" r="1.1" fill="#7fa860"/>
+        <circle cx="15.7" cy="10.6" r="0.9" fill="#7fa860"/>
+      </svg>
+      <div><span class="ht-nm">石のゴーレム</span>鉄岩の重い塊。遅い・硬い。灯台に着くと命が 3 減る。雷導塔の稲妻がよく通る。</div>
+    </div>
+    <div class="ht-row">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <rect x="6.2" y="8.4" width="11.6" height="9.6" rx="2" fill="#5a4e45"/>
+        <rect x="8.6" y="4.6" width="6.8" height="4" rx="1.4" fill="#6e5f55"/>
+        <circle cx="12" cy="13.2" r="2.5" fill="none" stroke="#ff8a4a" stroke-width="1.6"/>
+        <path d="M12 9.4 V10.7 M12 15.7 V17 M8.2 13.2 H9.5 M14.5 13.2 H15.8" stroke="#ff8a4a" stroke-width="1.3" stroke-linecap="round"/>
+        <circle cx="19" cy="6.2" r="2.3" fill="none" stroke="#c08a4f" stroke-width="1.5"/>
+        <path d="M19 3.9 V8.5" stroke="#c08a4f" stroke-width="1.4" stroke-linecap="round"/>
+      </svg>
+      <div><span class="ht-nm">ゼンマイの巨像</span>ステージ 3 の終わりに出るボス。とても硬い。蒸気 (塔を止める) ・ 呼び集め (小さな敵を呼ぶ) ・ 突進の 3 つの型を使う。体力が 75% を切ると锅炉が過圧して蒸気が 1 度太く爆ぜ、そのあとも蒸気が太くなる。体力が半分を切ると型が変わり、速く強くなる。</div>
+    </div>
+
+    <div class="ht-sec">ステージ</div>
+    <div class="ht-row">
+      <div><span class="ht-nm">ステージ 1</span><span class="ht-cost">8 波</span>最初の光への道。最後の波に 石のゴーレム 1 体。</div>
+    </div>
+    <div class="ht-row">
+      <div><span class="ht-nm">ステージ 2</span><span class="ht-cost">10 波</span>分岐の雲の道。道の真ん中で道が 2 つに分かれるので 両方の道を守ります。鳥は空の道を飛びます。</div>
+    </div>
+    <div class="ht-row">
+      <div><span class="ht-nm">ステージ 3</span><span class="ht-cost">10 波 + ボス</span>雲の果ての灯台。長い道の終わりに ゼンマイの巨像が 出ます。倒すと 勝ちです。</div>
+    </div>
+
+    <div class="ht-sec">ひらめき</div>
+    <div class="ht-d">・ 連針塔は 安いので 道の曲がりに置き、長い間 撃てるところを 1 か所。<br>・ 爆破塔は 群れに。敵が 集まる橋のそばや 曲がりに。<br>・ 霜塔は 分岐や 長い直線の上に。遅くして そのあいだ ほかの塔の傷を 多く 入れます。<br>・ 雷導塔は 石のゴーレムと 巨像に。硬い物の傷が よく通ります。<br>・ お金が 足りなくなったら 売って 作り直しも あり (半分が 戻ります)。</div>
+
+    <div class="ht-more" id="htmore">▼ したを 読みます</div>
+    <div class="ht-close">Enter か Esc で とじる</div>
+  </div>
+</div>
+
+<div id="intro" class="overlay hidden">
+  <div class="istage" id="introstage"></div>
+  <div class="big"></div>
+  <div class="stats" id="introwaves"></div>
+  <div class="sub"></div>
+  <div class="hint">Enter か クリックではじめる</div>
+</div>
+
+<div id="clear" class="overlay hidden">
+  <div class="big"></div>
+  <div class="stats" id="clearstats"></div>
+  <div class="hint">Enter か クリックで次へ</div>
+</div>
+
+<div id="over" class="overlay hidden">
+  <div class="big"></div>
+  <div class="ostats" id="overstats"></div>
+  <div class="ostage" id="overstage"></div>
+  <div class="hint">クリック か Enter でやり直し (タイトルへ)</div>
+</div>
+
+<div id="banner"><div class="bmain"></div><div class="bline"></div><div class="bsub"></div></div>
+
+<div id="paused" class="overlay hidden">
+  <div class="big">一時停止</div>
+  <div class="sub">Esc で戻る ・ 遊びは止まっています</div>
+  <div class="stats" id="pausedstats"></div>
+  <div class="hint">一時停止中も クリック か Tab で置き場を選べます ・ F で速さを変えられます</div>
+</div>
+
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,113 @@
+/* 風車谷ドリフト杯 — 画面の装い */
+html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #9fc8dd; }
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+.hidden { display: none !important; }
+
+/* --- HUD --- */
+#hud { position: fixed; inset: 0; pointer-events: none; font-family: sans-serif; color: #2b2e31; }
+#hud-left {
+  position: absolute; top: 14px; left: 14px;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+}
+/* 順位: 大きな数と「位」 (山吹の半透明の地) */
+#hud-pos-panel {
+  background: rgba(233, 166, 59, 0.62); border-radius: 14px; padding: 2px 18px 6px;
+  display: flex; align-items: baseline; gap: 3px;
+  backdrop-filter: blur(2px);
+  box-shadow: 0 3px 10px rgba(58,63,68,0.2);
+}
+#hud-pos-num {
+  font-size: 52px; font-weight: 900; color: #2b2e31; line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+#hud-pos-unit { font-size: 20px; font-weight: 800; color: #2b2e31; }
+#hud-lap {
+  background: rgba(58, 63, 68, 0.5); color: #fff; border-radius: 10px; padding: 5px 14px;
+  font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+#hud-right {
+  position: absolute; top: 14px; right: 14px;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+}
+#hud-time {
+  background: rgba(58, 63, 68, 0.5); color: #fff; border-radius: 10px; padding: 5px 14px;
+  font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+#hud-item {
+  position: absolute; left: 14px; bottom: 14px; width: 76px; height: 92px;
+  background: rgba(255, 251, 240, 0.42); border: 2px solid rgba(58,63,68,0.5);
+  border-radius: 12px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 2px;
+  font-size: 12px; font-weight: 700; text-align: center; color: #2b2e31;
+  backdrop-filter: blur(2px);
+}
+#hud-item-icon { width: 56px; height: 56px; }
+/* 速さ: 針の計器 + km/h の数 (墨の半透明の地) */
+#hud-speed {
+  position: absolute; right: 14px; bottom: 14px;
+  background: rgba(58, 63, 68, 0.45); border-radius: 14px; padding: 8px 10px 6px;
+  display: flex; flex-direction: column; align-items: center;
+  backdrop-filter: blur(2px);
+}
+#speed-gauge { display: block; }
+#hud-speed-num {
+  text-align: center; margin-top: -4px; line-height: 1;
+  font-size: 22px; font-weight: 800; color: #fff;
+  text-shadow: 0 2px 2px rgba(58,63,68,0.75);
+  font-variant-numeric: tabular-nums; pointer-events: none;
+}
+#hud-speed-num span { font-size: 12px; font-weight: 700; opacity: 0.85; }
+#minimap {
+  background: rgba(107, 143, 78, 0.38); border: 2px solid rgba(58,63,68,0.45);
+  border-radius: 12px;
+}
+
+/* --- 最後の周の知らせ --- */
+#final-lap {
+  position: fixed; top: 16%; left: 50%; transform: translateX(-50%);
+  font-family: sans-serif; font-size: 62px; font-weight: 900; color: #E9A63B;
+  letter-spacing: 0.1em; pointer-events: none;
+  text-shadow: 0 4px 0 rgba(58,63,68,0.6), 0 0 24px rgba(233,166,59,0.5);
+  animation: finalpop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+@keyframes finalpop {
+  from { transform: translateX(-50%) scale(0.3); opacity: 0; }
+  to { transform: translateX(-50%) scale(1); opacity: 1; }
+}
+
+/* --- カウント --- */
+#countdown {
+  position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-family: sans-serif; font-size: 160px; font-weight: 900; color: #E9A63B;
+  text-shadow: 0 4px 0 rgba(58,63,68,0.55); pointer-events: none;
+}
+
+/* --- タイトル / 結果 --- */
+.overlay {
+  position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-family: sans-serif; color: #2b2e31;
+}
+.panel {
+  background: rgba(255, 251, 240, 0.82); border-radius: 18px; padding: 28px 44px;
+  text-align: center; box-shadow: 0 8px 30px rgba(58,63,68,0.25);
+  max-width: 80vw;
+}
+.panel h1 { font-size: 52px; margin: 0 0 8px; color: #8C4A30; letter-spacing: 0.06em; }
+.panel h2 { font-size: 36px; margin: 0 0 12px; color: #8C4A30; }
+.panel .sub { font-size: 18px; margin: 0 0 18px; color: #3B6E80; }
+.panel .course { font-size: 20px; font-weight: 700; margin: 0 0 18px; }
+.panel .start { font-size: 22px; font-weight: 700; margin: 0 0 10px; }
+.panel .keys { font-size: 14px; color: #5a5f63; margin: 0; }
+.blink { animation: blink 1.2s ease-in-out infinite; }
+@keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+#result-rank { font-size: 24px; font-weight: 700; margin: 0 0 12px; color: #3A3F44; }
+
+#result-list {
+  list-style: none; margin: 0 0 16px; padding: 0; text-align: left;
+  font-size: 18px; font-variant-numeric: tabular-nums;
+}
+#result-list li { padding: 4px 10px; border-radius: 8px; display: flex; gap: 12px; }
+#result-list li.me { background: rgba(233, 166, 59, 0.45); font-weight: 700; }
+#result-list .chip { display: inline-block; width: 16px; height: 16px; border-radius: 4px; margin-top: 3px; }

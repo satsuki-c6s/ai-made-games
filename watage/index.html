@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>わたげ大行進</title>
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; background: #a8d4ee; }
+  body { font-family: "Hiragino Maru Gothic ProN", "Yu Gothic UI", "Noto Sans JP", sans-serif; }
+  #game { display: block; width: 100vw; height: 100vh; touch-action: none; }
+  .hidden { display: none !important; }
+
+  .overlay {
+    position: fixed; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; pointer-events: none;
+    text-align: center; color: #274a6d;
+  }
+  .card {
+    background: rgba(255, 255, 255, 0.88); border-radius: 28px;
+    padding: 28px 48px; box-shadow: 0 8px 30px rgba(40, 70, 110, 0.25);
+  }
+  .overlay h1 {
+    font-size: 64px; margin: 0 0 12px; color: #2f6db8;
+    text-shadow: 0 3px 0 #ffffff, 0 5px 12px rgba(40, 70, 110, 0.35);
+    letter-spacing: 4px;
+  }
+  .overlay h2 { font-size: 44px; margin: 0 0 10px; color: #2f6db8; }
+  .overlay p { font-size: 24px; margin: 8px 0; }
+  .overlay .sub { font-size: 17px; color: #5a7a99; }
+
+  /* タイトル: 飾りつきの題字 (js/logo.js が canvas に描く) + 短い 2 本の札。
+     札は上に寄せて、下の 3 分の 1 を 3D の行進 (道と兵) に見せる (4 周目)。 */
+  #title { justify-content: flex-start; padding-top: 2vh; }
+  #titleLogo {
+    display: block; width: min(96vw, 1040px); height: auto;
+    filter: drop-shadow(0 6px 14px rgba(40, 70, 110, 0.35));
+    animation: bobY 5.5s ease-in-out infinite;   /* ふわふわ浮く (4 周目) */
+  }
+  #titleGo {
+    margin: 20px 0 0; padding: 10px 36px;
+    font-size: 30px; font-weight: 900; color: #1c3a5c;
+    background: rgba(255, 255, 255, 0.92); border: 3px solid #274a6d;
+    border-radius: 999px; box-shadow: 0 4px 12px rgba(40, 70, 110, 0.35);
+    text-shadow: 0 1px 0 #ffffff;
+  }
+  #titleKeys {
+    margin: 10px 0 0; padding: 6px 24px;
+    font-size: 20px; font-weight: bold; color: #274a6d;
+    background: rgba(255, 255, 255, 0.8); border: 2px solid #274a6d;
+    border-radius: 999px; text-shadow: 0 1px 0 #ffffff;
+  }
+
+  /* HUD: 丸みのある太い字・濃いふち (ART)。どの明るさの背景でも読める白い札 */
+  #hud { position: fixed; top: 0; left: 0; right: 0; pointer-events: none; }
+  .hudChip {
+    position: absolute; top: 12px;
+    display: flex; align-items: center; gap: 10px;
+    background: rgba(255, 255, 255, 0.92); border: 3px solid #274a6d;
+    border-radius: 20px; padding: 6px 18px;
+    font-size: 27px; font-weight: 900; color: #1c3a5c;
+    text-shadow: 0 1px 0 #ffffff;
+    box-shadow: 0 4px 12px rgba(40, 70, 110, 0.35);
+  }
+  #hudLeft { left: 14px; }
+  #hudRight { right: 14px; }
+  /* 面の札の其中的な面の名前 (3 周目: どの面か一目で) */
+  .hudName {
+    font-size: 18px; font-weight: 900; color: #5a7a99;
+    border-left: 3px solid #bcd8f2; padding-left: 10px;
+    text-shadow: 0 1px 0 #ffffff;
+  }
+  #coinDot {
+    width: 24px; height: 24px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff3b0, #ffe97a 45%, #e0a92e);
+    border: 3px solid #8a6d1f;
+  }
+  #progress {
+    position: absolute; top: 18px; left: 50%; transform: translateX(-50%);
+    width: 40vw; height: 18px; border-radius: 12px;
+    border: 3px solid #274a6d; background: rgba(255, 255, 255, 0.75);
+    overflow: hidden; box-shadow: 0 3px 10px rgba(40, 70, 110, 0.3);
+  }
+  #progressFill {
+    width: 0%; height: 100%; border-radius: 9px;
+    background: linear-gradient(90deg, #7ec8f7, #3f7fe0);
+    box-shadow: inset -4px 0 0 rgba(255, 255, 255, 0.85);
+  }
+  /* 帯の先の綿毛の目印とゴールのくぼみ (3 周目: 「今どこか」が一目で)。
+     目印は帯の内側 (18px) にぴったり収まる大きさ (overflow hidden で潰れない)。 */
+  #progressMark {
+    position: absolute; top: 50%; left: 0%;
+    width: 12px; height: 12px; border-radius: 50%;
+    background: #f7f4ea; border: 3px solid #274a6d;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 2px 6px rgba(40, 70, 110, 0.4);
+  }
+  #progressGoal {
+    position: absolute; right: 0; top: 0; width: 6px; height: 100%;
+    background: #274a6d; opacity: 0.45;
+  }
+  #bossBar {
+    position: fixed; top: 62px; left: 50%; transform: translateX(-50%);
+    width: 56vw; text-align: center; pointer-events: none;
+  }
+  #bossName {
+    font-size: 30px; font-weight: 900; color: #5e2438; letter-spacing: 2px;
+    text-shadow: 0 2px 0 #ffffff, 0 0 8px #ffffff, 0 0 14px #ffffff,
+      0 4px 10px rgba(40, 70, 110, 0.45);
+    margin-bottom: 5px;
+  }
+  #bossTrack {
+    position: relative;
+    height: 26px; border-radius: 14px; overflow: hidden;
+    border: 3px solid #274a6d; background: rgba(255, 255, 255, 0.85);
+    box-shadow: 0 4px 12px rgba(40, 70, 110, 0.35);
+  }
+  #bossFill {
+    width: 100%; height: 100%; border-radius: 10px;
+    background: linear-gradient(90deg, #d94f4f, #8e3b5e);
+    transition: width 0.15s linear;
+  }
+  /* 半分のくぼみ (5 めの enrage と同じ閾値の目印・3 周目) */
+  #bossTick {
+    position: absolute; left: 50%; top: 0; width: 3px; height: 100%;
+    background: rgba(18, 35, 60, 0.45); transform: translateX(-50%);
+  }
+  /* 半分以下で帯が脈打つ (「半分以下 == 危ない」を色だけで伝える) */
+  @keyframes bossDanger {
+    0%, 100% { filter: brightness(1); }
+    50% { filter: brightness(1.45) saturate(1.25); }
+  }
+  #bossFill.danger { animation: bossDanger 0.5s ease-in-out infinite; }
+
+  /* 店 (面の終わり): 大きい 2 つのボタン・値段と効き目 (ART) */
+  .shopRow { display: flex; gap: 18px; justify-content: center; margin: 14px 0 6px; }
+  .shopBtn {
+    pointer-events: auto; cursor: pointer;
+    font-family: inherit; font-size: 24px; font-weight: bold; line-height: 1.35;
+    color: #1c3a5c; background: linear-gradient(180deg, #bfe3ff, #7ec8f7);
+    border: 4px solid #3f7fe0; border-radius: 20px;
+    padding: 14px 26px; min-width: 240px;
+    box-shadow: 0 5px 0 #2f6db8, 0 8px 18px rgba(40, 70, 110, 0.3);
+    text-shadow: 0 1px 0 #ffffff;
+  }
+  .shopBtn:active { transform: translateY(3px); box-shadow: 0 2px 0 #2f6db8; }
+  .shopBtn .btnName { display: block; font-size: 26px; font-weight: 900; }
+  .shopBtn .btnSub { display: block; font-size: 16px; color: #5a7a99; margin-top: 2px;
+    text-shadow: 0 1px 0 #ffffff; }
+  .shopBtn .price { display: block; font-size: 19px; color: #2f6db8; margin-top: 4px; }
+  .shopBtn.cant { filter: grayscale(0.85) brightness(0.92); cursor: default; }
+  .shopBtn.cant .price { color: #b03a3a; }   /* 足りない時は値段が赤 (4 周目) */
+  .shopBtn.cant:active { transform: none; box-shadow: 0 5px 0 #2f6db8; }
+  /* 買える時のみ浮き上がる (4 周目: 触って良い物とそうでない物の差) */
+  .shopBtn:not(.cant):hover:not(:active) { transform: translateY(-2px);
+    box-shadow: 0 7px 0 #2f6db8, 0 10px 20px rgba(40, 70, 110, 0.35); }
+  #shopCoins { font-size: 26px; font-weight: bold; color: #8a6d1f; margin: 4px 0 0; }
+  /* 店のアイコン (4 周目): 札のアイコン (icoKill/icoAlly/icoCoin) と同じ語彙を
+     CSS のかたちで。ボタンの字は ui.js が textContent で書き直すので、
+     子要素ではなくかたち (疑似要素) で置くと消えない。 */
+  #shopCoins::before, .shopBtn .price::before {
+    content: ""; display: inline-block; vertical-align: -3px; margin-right: 9px;
+    width: 16px; height: 16px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff3b0, #ffe97a 45%, #e0a92e);
+    border: 2px solid #8a6d1f;
+  }
+  .shopBtn .price::before { width: 13px; height: 13px; margin-right: 6px; vertical-align: -1px; }
+  /* 1 のボタン: 空色の兵 (白い綿毛の帽子) */
+  #buyStartName::before {
+    content: ""; display: inline-block; vertical-align: -4px; margin-right: 9px;
+    width: 14px; height: 20px; border-radius: 7px 7px 5px 5px;
+    background: linear-gradient(180deg, #f7f4ea 0%, #f7f4ea 32%, #7ec8f7 32%, #7ec8f7 100%);
+    border: 2px solid #2f6db8;
+  }
+  /* 2 のボタン: 光る種の弾 (ART の弾 #ffe97a) */
+  #buyPowerName::before {
+    content: ""; display: inline-block; vertical-align: -4px; margin-right: 9px;
+    width: 13px; height: 17px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fffbe0, #ffe97a 55%, #e0a92e);
+    border: 2px solid #8a6d1f;
+    box-shadow: 0 0 7px rgba(255, 233, 122, 0.75);
+  }
+  /* 買った瞬間のはね (coins と値段とボタンが同時にはねる・I11 2 周目) */
+  @keyframes buyPop {
+    0% { transform: scale(1); }
+    35% { transform: scale(1.12); filter: brightness(1.25); }
+    100% { transform: scale(1); }
+  }
+  /* 敵を倒してコインが入った時、HUD のコイン札が小さくはねる (I11 2 周目) */
+  @keyframes coinPop {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.18); }
+    100% { transform: scale(1); }
+  }
+  .shopBtn.buyPop, #shopCoins.buyPop { animation: buyPop 0.45s cubic-bezier(0.2, 1.4, 0.4, 1); }
+  #hudRight.coinPop { animation: coinPop 0.35s ease-out; }
+
+  /* 面の始めと終わりと勝ち負け (I24): 動きのある大きな表示。
+     字ははねて現れ (popIn)、札は下から pop してゆらゆら (bobY)。 */
+  @keyframes popIn {
+    0% { transform: scale(0.2) rotate(-7deg); opacity: 0; }
+    55% { transform: scale(1.18) rotate(3deg); opacity: 1; }
+    75% { transform: scale(0.95) rotate(-1deg); }
+    100% { transform: scale(1) rotate(0deg); }
+  }
+  @keyframes chipIn {
+    0% { transform: translateY(30px) scale(0.5); opacity: 0; }
+    60% { transform: translateY(-8px) scale(1.1); opacity: 1; }
+    80% { transform: translateY(2px) scale(0.98); }
+    100% { transform: translateY(0) scale(1); }
+  }
+  @keyframes bobY {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-7px); }
+  }
+  .bigPop { animation: popIn 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+  #introName {
+    font-size: 54px; font-weight: 900; color: #2f6db8; letter-spacing: 7px;
+    margin: 2px 0 10px;
+    text-shadow: 0 2px 0 #ffffff, 0 4px 0 #bcd8f2, 0 7px 14px rgba(40, 70, 110, 0.35);
+  }
+  /* 面の名前は 1 文字ずつはねて出る (3 周目: js/ui.js が span に分けて delay を付ける) */
+  .ltr {
+    display: inline-block;
+    animation: popIn 0.55s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  }
+  /* 札の形のアイコン (3 周目): どの札か字を読まなくても分かる。
+     倒す=紫のとげとげ玉 / 味方=空色の兵 (白い綿毛の帽子) / コイン=金の丸 */
+  .icoBox { display: flex; align-items: center; justify-content: center; height: 26px; margin-bottom: 3px; }
+  .ico { display: inline-block; }
+  .icoKill {
+    width: 15px; height: 15px; border-radius: 50%;
+    background: #8e3b5e; border: 2px solid #5e2438;
+    box-shadow: 0 -9px 0 -6px #5e2438, 0 9px 0 -6px #5e2438,
+      -9px 0 0 -6px #5e2438, 9px 0 0 -6px #5e2438;
+  }
+  .icoAlly {
+    width: 14px; height: 20px; border-radius: 7px 7px 5px 5px;
+    background: linear-gradient(180deg, #f7f4ea 0%, #f7f4ea 32%, #7ec8f7 32%, #7ec8f7 100%);
+    border: 2px solid #2f6db8;
+  }
+  .icoCoin {
+    width: 17px; height: 17px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff3b0, #ffe97a 45%, #e0a92e);
+    border: 2px solid #8a6d1f;
+  }
+  .statRow {
+    display: flex; gap: 16px; justify-content: center; align-items: stretch;
+    margin: 12px 0 6px;
+  }
+  .statChip {
+    background: rgba(255, 255, 255, 0.92); border: 3px solid #274a6d;
+    border-radius: 20px; padding: 10px 26px 12px; min-width: 150px;
+    box-shadow: 0 5px 0 #274a6d, 0 9px 18px rgba(40, 70, 110, 0.3);
+    animation: chipIn 0.6s ease-out both;
+  }
+  .statChip:nth-child(2) { animation-delay: 0.12s; }
+  .statChip:nth-child(3) { animation-delay: 0.24s; }
+  .statChip .statLabel {
+    display: block; font-size: 19px; font-weight: bold; color: #5a7a99;
+    text-shadow: 0 1px 0 #ffffff;
+  }
+  .statChip .statNum {
+    display: block; font-size: 54px; font-weight: 900; color: #1c3a5c;
+    line-height: 1.1; text-shadow: 0 2px 0 #ffffff;
+    animation: bobY 2.6s ease-in-out 0.8s infinite;
+  }
+  /* 数え上げが終わった札の数字が 1 回 はねる (I24 2 周目) */
+  @keyframes numPop {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.22); }
+    100% { transform: scale(1); }
+  }
+  .statNum.numPop { animation: numPop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1); }
+  /* 負けの面の名前 (面の始めと同じ飾りの小さい版) */
+  #overStage {
+    font-size: 34px; font-weight: 900; color: #2f6db8; letter-spacing: 5px;
+    margin: 0 0 8px;
+    text-shadow: 0 2px 0 #ffffff, 0 4px 0 #bcd8f2, 0 6px 12px rgba(40, 70, 110, 0.3);
+  }
+  .statChip.coin { border-color: #8a6d1f; box-shadow: 0 5px 0 #8a6d1f, 0 9px 18px rgba(40, 70, 110, 0.3); }
+  .statChip.coin .statNum { color: #8a6d1f; }
+  #clearTitle { font-size: 50px; }
+  #overTitle { font-size: 50px; }
+  /* 勝ちの画面: 綿毛が舞う canvas (カードの下・js/ui.js が描く) */
+  #victoryFluff {
+    position: fixed; inset: 0; width: 100vw; height: 100vh;
+    pointer-events: none; z-index: 0;
+  }
+  /* 勝ちの光の筋 (3 周目): カードの後ろをゆっくり回るやわらかい光。
+     alpha は 0.14 まで (白飛び防止・ART)。 */
+  #victoryRays {
+    position: fixed; left: 50%; top: 50%;
+    width: 190vmax; height: 190vmax;
+    transform: translate(-50%, -50%);
+    background: repeating-conic-gradient(
+      rgba(255, 233, 122, 0.14) 0deg 8deg,
+      rgba(255, 233, 122, 0) 8deg 16deg);
+    border-radius: 50%;
+    -webkit-mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0) 60%);
+    mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0) 60%);
+    animation: raysSpin 52s linear infinite;
+    pointer-events: none; z-index: 0;
+  }
+  @keyframes raysSpin {
+    from { transform: translate(-50%, -50%) rotate(0deg); }
+    to { transform: translate(-50%, -50%) rotate(360deg); }
+  }
+  /* 勝ちの題字がゆっくり光る (3 周目): popIn と重ねて 2 本の animation */
+  @keyframes vicGlow {
+    0%, 100% { text-shadow: 0 3px 0 #ffffff, 0 5px 12px rgba(40, 70, 110, 0.35), 0 0 0 rgba(255, 233, 122, 0); }
+    50% { text-shadow: 0 3px 0 #ffffff, 0 5px 12px rgba(40, 70, 110, 0.35), 0 0 26px rgba(255, 233, 122, 0.55); }
+  }
+  #victory h1 {
+    animation: popIn 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both,
+      vicGlow 2.8s ease-in-out 0.9s infinite;
+  }
+  /* 勝ちのカードがふわふわ揺れる (3 周目): 綿毛と一緒に浮く感じ */
+  @keyframes vicSway {
+    0%, 100% { transform: translateY(0) rotate(-0.8deg); }
+    50% { transform: translateY(-9px) rotate(0.8deg); }
+  }
+  #victory .card { position: relative; z-index: 1; animation: vicSway 5.2s ease-in-out infinite; }
+</style>
+<script type="importmap">
+{ "imports": {
+    "three": "./vendor/three/three.module.js",
+    "three/addons/": "./vendor/three/addons/"
+} }
+</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="hudLeft" class="hudChip">面 <span id="hudStage">1</span>/5<span id="hudStageName" class="hudName">春の花野</span></div>
+  <div id="progress"><div id="progressFill"></div><div id="progressGoal"></div><div id="progressMark"></div></div>
+  <div id="hudRight" class="hudChip"><span id="coinDot"></span><span id="hudCoins">0</span></div>
+</div>
+
+<div id="bossBar" class="hidden">
+  <div id="bossName">大ボス</div>
+  <div id="bossTrack"><div id="bossFill"></div><div id="bossTick"></div></div>
+</div>
+
+<div id="title" class="overlay">
+  <canvas id="titleLogo" width="1200" height="460" aria-label="わたげ大行進"></canvas>
+  <p id="titleGo">Enter かクリックで はじめる</p>
+  <p id="titleKeys">← → か A / D で左右に動く ・ M で音を消す</p>
+</div>
+
+<div id="intro" class="overlay hidden">
+  <div class="card">
+    <h2 id="introStage" class="bigPop">1め</h2>
+    <div id="introName">春の花野</div>
+    <p id="introShop" class="sub"></p>
+    <p>Enter で はじめる</p>
+    <p class="sub">← → か A / D で左右に動く ・ 門の式で人数が増えたり減る</p>
+  </div>
+</div>
+
+<div id="over" class="overlay hidden">
+  <div class="card">
+    <h2 id="overTitle" class="bigPop">めてしまった…</h2>
+    <div id="overStage" class="bigPop"></div>
+    <div class="statRow">
+      <div class="statChip"><span class="icoBox"><span class="ico icoKill"></span></span><span class="statLabel">倒した数</span><span id="overKills" class="statNum">0</span></div>
+      <div class="statChip coin"><span class="icoBox"><span class="ico icoCoin"></span></span><span class="statLabel">もらったコイン</span><span id="overCoins" class="statNum">0</span></div>
+    </div>
+    <p>Enter で もういちど (同じ面から)</p>
+  </div>
+</div>
+
+<div id="clear" class="overlay hidden">
+  <div class="card">
+    <h2 id="clearTitle" class="bigPop">1面 おわり!</h2>
+    <div class="statRow">
+      <div class="statChip"><span class="icoBox"><span class="ico icoKill"></span></span><span class="statLabel">倒した数</span><span id="clearKills" class="statNum">0</span></div>
+      <div class="statChip"><span class="icoBox"><span class="ico icoAlly"></span></span><span class="statLabel">残りの人数</span><span id="clearSoldiers" class="statNum">0</span></div>
+      <div class="statChip coin"><span class="icoBox"><span class="ico icoCoin"></span></span><span class="statLabel">もらったコイン</span><span id="clearCoins" class="statNum">0</span></div>
+    </div>
+    <p id="shopCoins">コイン 0</p>
+    <div class="shopRow">
+      <button id="buyStart" class="shopBtn"><span id="buyStartName" class="btnName">1 始めの人数 10 → 20 人</span><span id="priceStart" class="price">10コイン</span></button>
+      <button id="buyPower" class="shopBtn"><span id="buyPowerName" class="btnName">2 弾の強さ 0 → 1</span><span class="btnSub">巨人と大ボスに速く効く</span><span id="pricePower" class="price">15コイン</span></button>
+    </div>
+    <p class="sub">Enter で つづける ・ 1 と 2 のキーでも買える ・ コインと強さは負けても残る</p>
+  </div>
+</div>
+
+<div id="victory" class="overlay hidden">
+  <div id="victoryRays" aria-hidden="true"></div>
+  <canvas id="victoryFluff" width="1280" height="720" aria-hidden="true"></canvas>
+  <div class="card">
+    <h1 class="bigPop">まったかち!</h1>
+    <p id="vicStage">5面 すべて クリア</p>
+    <div class="statRow">
+      <div class="statChip"><span class="icoBox"><span class="ico icoKill"></span></span><span class="statLabel">倒した数</span><span id="vicKills" class="statNum">0</span></div>
+      <div class="statChip"><span class="icoBox"><span class="ico icoAlly"></span></span><span class="statLabel">残りの人数</span><span id="vicSoldiers" class="statNum">0</span></div>
+      <div class="statChip coin"><span class="icoBox"><span class="ico icoCoin"></span></span><span class="statLabel">コイン</span><span id="vicCoins" class="statNum">0</span></div>
+    </div>
+    <p class="sub">Enter で タイトルにもどる</p>
+  </div>
+</div>
+
+<div id="paused" class="overlay hidden">
+  <div class="card">
+    <h2>いちじていし</h2>
+    <p>Esc か Enter で もどる</p>
+  </div>
+</div>
+
+<script type="module" src="./main.js"></script>
+</body>
+</html>

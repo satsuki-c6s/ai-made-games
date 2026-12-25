@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>光だねの庭</title>
+    <style>
+        body {
+            background-color: #1a1a2e;
+            color: #e0e0e0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            overflow: hidden;
+        }
+        #game-container {
+            position: relative;
+            width: 480px;
+            height: 320px;
+            background-color: #0f0f1a;
+            border: 4px solid #303050;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+        #field {
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0, 0, 0, 0.6);
+            z-index: 10;
+        }
+        .hud {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+            z-index: 5;
+            font-size: 18px;
+            text-shadow: 1px 1px 2px black;
+        }
+        button {
+            padding: 10px 25px;
+            font-size: 18px;
+            cursor: pointer;
+            background-color: #4e4e8e;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            transition: background 0.2s;
+        }
+        button:hover { background-color: #6e6ebf; }
+        h1 { margin-bottom: 20px; font-size: 32px; color: #fff; text-shadow: 0 0 10px #fff; }
+        #final-score-container { font-size: 24px; margin-bottom: 20px; text-align: center; }
+        .hidden { display: none !important; }
+        .new-record { color: #ffd700; font-weight: bold; font-size: 20px; display: block; margin-top: 5px; }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div id="field">
+            <canvas id="bgCanvas" width="480" height="320"></canvas>
+            <canvas id="mainCanvas" width="480" height="320"></canvas>
+        </div>
+
+        <div id="hud" class="hud hidden">
+            <div id="score-display">点: 0</div>
+            <div id="time-display">残り: 30.0</div>
+        </div>
+
+        <div id="title-screen" class="ui-layer">
+            <h1>光だねの庭</h1>
+            <button id="start-btn">はじめる</button>
+        </div>
+
+        <div id="over-screen" class="ui-layer hidden">
+            <h1>終了</h1>
+            <div id="final-score-container">
+                <div>点数: <span id="final-score">0</span></div>
+                <div id="new-record-tag" class="new-record hidden">新記録!</div>
+            </div>
+            <button id="retry-btn">もう一度</button>
+        </div>
+    </div>
+
+    <script>
+        // --- Game State ---
+        const stateData = {
+            state: 'title',
+            score: 0,
+            timeLeft: 30,
+            best: parseInt(localStorage.getItem('garden_best_score') || '0'),
+            player: { x: 240, y: 160 },
+            seeds: [],
+            flowers: [],
+            keys: {}
+        };
+
+        const canvas = document.getElementById('mainCanvas');
+        const ctx = canvas.getContext('2d');
+        const bgCanvas = document.getElementById('bgCanvas');
+        const bgCtx = bgCanvas.getContext('2d');
+
+        const uiTitle = document.getElementById('title-screen');
+        const uiOver = document.getElementById('over-screen');
+        const uiHud = document.getElementById('hud');
+        const btnStart = document.getElementById('start-btn');
+        const btnRetry = document.getElementById('retry-btn');
+        const scoreDisp = document.getElementById('score-display');
+        const timeDisp = document.getElementById('time-display');
+        const finalScoreDisp = document.getElementById('final-score');
+        const newRecordTag = document.getElementById('new-record-tag');
+
+        const PLAYER_RADIUS = 12;
+        const SEED_RADIUS = 6;
+        const FIELD_W = 480;
+        const FIELD_H = 320;
+
+        // --- Input ---
+        window.addEventListener('keydown', (e) => {
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) e.preventDefault();
+            stateData.keys[e.key] = true;
+        });
+        window.addEventListener('keyup', (e) => {
+            stateData.keys[e.key] = false;
+        });
+
+        // --- Helpers ---
+        function getSpeed() {
+            if (stateData.score >= 10) return 240;
+            if (stateData.score >= 5) return 200;
+            return 160;
+        }
+
+        function createSeed(px, py) {
+            let x, y, dist;
+            let attempts = 0;
+            do {
+                x = Math.random() * (460 - 20) + 20;
+                y = Math.random() * (300 - 20) + 20;
+                dist = Math.hypot(x - px, y - py);
+                attempts++;
+            } while (dist < 60 && attempts < 100);
+            const kind = Math.random() < 0.2 ? 'gold' : 'normal';
+            return { x, y, kind };
+        }
+
+        function initGame() {
+            stateData.state = 'playing';
+            stateData.score = 0;
+            stateData.timeLeft = 30;
+            stateData.player = { x: 240, y: 160 };
+            stateData.flowers = [];
+            stateData.seeds = [];
+            for (let i = 0; i < 3; i++) {
+                stateData.seeds.push(createSeed(240, 160));
+            }
+            uiTitle.classList.add('hidden');
+            uiOver.classList.add('hidden');
+            uiHud.classList.remove('hidden');
+        }
+
+        function gameOver() {
+            stateData.state = 'over';
+            uiHud.classList.add('hidden');
+            uiOver.classList.remove('hidden');
+            finalScoreDisp.textContent = stateData.score;
+
+            if (stateData.score > stateData.best) {
+                stateData.best = stateData.score;
+                localStorage.setItem('garden_best_score', stateData.best.toString());
+                newRecordTag.classList.remove('hidden');
+            } else {
+                newRecordTag.classList.add('hidden');
+            }
+        }
+
+        function tick(ms) {
+            if (stateData.state !== 'playing') return;
+
+            let remaining = ms;
+            const step = 16; 
+            while (remaining > 0) {
+                const dt = Math.min(remaining, step) / 1000;
+                remaining -= Math.min(remaining, step);
+
+                let dx = 0, dy = 0;
+                if (stateData.keys['ArrowUp']) dy -= 1;
+                if (stateData.keys['ArrowDown']) dy += 1;
+                if (stateData.keys['ArrowLeft']) dx -= 1;
+                if (stateData.keys['ArrowRight']) dx += 1;
+
+                if (dx !== 0 || dy !== 0) {
+                    const mag = Math.sqrt(dx * dx + dy * dy);
+                    const speed = getSpeed();
+                    stateData.player.x += (dx / mag) * speed * dt;
+                    stateData.player.y += (dy / mag) * speed * dt;
+                    stateData.player.x = Math.max(PLAYER_RADIUS, Math.min(FIELD_W - PLAYER_RADIUS, stateData.player.x));
+                    stateData.player.y = Math.max(PLAYER_RADIUS, Math.min(FIELD_H - PLAYER_RADIUS, stateData.player.y));
+                }
+
+                stateData.timeLeft -= dt;
+                if (stateData.timeLeft <= 0) {
+                    stateData.timeLeft = 0;
+                    gameOver();
+                    break;
+                }
+
+                for (let i = stateData.seeds.length - 1; i >= 0; i--) {
+                    const s = stateData.seeds[i];
+                    const dist = Math.hypot(stateData.player.x - s.x, stateData.player.y - s.y);
+                    if (dist <= PLAYER_RADIUS + SEED_RADIUS + 5) {
+                        let points = (s.kind === 'gold') ? 3 : 1;
+                        if (stateData.timeLeft <= 5) points *= 2;
+                        stateData.score += points;
+                        if (s.kind === 'gold') {
+                            stateData.timeLeft = Math.min(30, stateData.timeLeft + 2);
+                        }
+                        stateData.flowers.push({ x: s.x, y: s.y, color: s.kind === 'gold' ? '#ffd700' : '#ffffff' });
+                        stateData.seeds[i] = createSeed(stateData.player.x, stateData.player.y);
+                    }
+                }
+            }
+        }
+
+        // --- Render ---
+        function draw() {
+            ctx.clearRect(0, 0, FIELD_W, FIELD_H);
+            bgCtx.fillStyle = "#0f0f1a";
+            bgCtx.fillRect(0, 0, FIELD_W, FIELD_H);
+
+            stateData.flowers.forEach(f => {
+                ctx.fillStyle = f.color;
+                ctx.beginPath();
+                ctx.arc(f.x, f.y, 3, 0, Math.PI*2);
+                ctx.fill();
+                ctx.strokeStyle = f.color;
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(f.x-5, f.y); ctx.lineTo(f.x+5, f.y);
+                ctx.moveTo(f.x, f.y-5); ctx.lineTo(f.x, f.y+5);
+                ctx.stroke();
+            });
+
+            stateData.seeds.forEach(s => {
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = s.kind === 'gold' ? '#ffd700' : '#ffffff';
+                ctx.fillStyle = s.kind === 'gold' ? '#ffd700' : '#ffffff';
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, SEED_RADIUS, 0, Math.PI*2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            });
+
+            if (stateData.state === 'playing') {
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = '#ffffff';
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(stateData.player.x, stateData.player.y, PLAYER_RADIUS, 0, Math.PI*2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            }
+
+            if (stateData.state === 'playing') {
+                scoreDisp.textContent = `点: ${stateData.score}`;
+                timeDisp.textContent = `残り: ${stateData.timeLeft.toFixed(1)}`;
+                timeDisp.style.color = (stateData.timeLeft <= 5) ? "#ff4d4d" : "#fff";
+            }
+            requestAnimationFrame(draw);
+        }
+
+        // --- API ---
+        window.__game = {
+            get state() { return stateData.state; },
+            get score() { return stateData.score; },
+            get timeLeft() { return stateData.timeLeft; },
+            get best() { return stateData.best; },
+            get player() { return { ...stateData.player }; },
+            get seeds() { return stateData.seeds.map(s => ({...s})); },
+            tick(ms) { tick(ms); },
+            setSeeds(list) { stateData.seeds = list.map(s => ({...s})); }
+        };
+
+        // --- Main Loop ---
+        let lastTime = performance.now();
+        function loop(now) {
+            const dt = now - lastTime;
+            lastTime = now;
+            tick(dt);
+            requestAnimationFrame(loop);
+        }
+
+        btnStart.addEventListener('click', initGame);
+        btnRetry.addEventListener('click', initGame);
+
+        requestAnimationFrame(loop);
+        requestAnimationFrame(draw);
+    </script>
+</body>
+</html>

@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>村のタイヤ追い祭り</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; background: #203018; overflow: hidden; }
+  #stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; background: #9fd3f2; }
+  #ui { position: absolute; inset: 0; pointer-events: none; font-family: sans-serif; }
+  .screen { position: absolute; inset: 0; display: none; flex-direction: column;
+    align-items: center; justify-content: center; gap: 18px; }
+  /* 始めの画面 (四周目): 上 (旗+看板) と下 (案内+始める) の間に帯を開ける。
+     真ん中は tire と追いかける群れが見える所 (A10: 後ろで人が走る) */
+  #title { justify-content: space-between; padding: 14px 0 20px; gap: 0; }
+  .t-top, .t-bottom { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .sign { position: relative; background:
+      repeating-linear-gradient(0deg, rgba(0,0,0,0.07) 0 2px, rgba(0,0,0,0) 2px 24px),
+      linear-gradient(#b07040, #96603a);
+    border: 6px solid #6a4222; border-radius: 10px;
+    padding: 18px 42px; text-align: center; box-shadow: 0 6px 18px rgba(0,0,0,0.35),
+      inset 0 0 0 3px rgba(255,233,192,0.25); }
+  /* 看板の吊る提灯 (五周目)。ゆっくり揺れるだけ (点滅ではない。ART の 3 回/秒の内) */
+  .sign::before, .sign::after { content: ''; position: absolute; top: -15px;
+    width: 15px; height: 19px; border-radius: 50% / 45%;
+    background: radial-gradient(circle at 50% 38%, #ffe9b0, #e8b04a);
+    border: 2px solid #6a4222; transform-origin: 50% -8px;
+    animation: sway 3.8s ease-in-out infinite; }
+  .sign::before { left: 26px; }
+  .sign::after { right: 26px; animation-delay: -1.9s; }
+  @keyframes sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+  .sign h1 { margin: 0; color: #f6e7c8; letter-spacing: 3px;
+    text-shadow: 0 2px 0 #5a3a1e, 0 -1px 0 rgba(255,240,210,0.35), 0 4px 6px rgba(0,0,0,0.4);
+    font-size: 42px; }
+  .sign p { margin: 8px 0 0; color: #ffe9c0; font-size: 18px; text-shadow: 0 1px 0 #5a3a1e; }
+  .sign p.rec { font-size: 15px; color: #f4d9a8; }
+  /* 遊び方の案内 (木の札)。上段は 5 秒で分かる 3 step の札、下段は小さい key の 1 段 */
+  .guide { background: rgba(74,50,34,0.85); border: 4px solid #6a4222; border-radius: 8px;
+    padding: 12px 26px; color: #fff6e0; text-align: center;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+  .steps { display: flex; align-items: center; justify-content: center; gap: 10px;
+    font-size: 21px; font-weight: bold; }
+  .card { display: flex; align-items: center; gap: 8px; background: rgba(255,246,224,0.10);
+    border: 2px solid rgba(255,233,192,0.35); border-radius: 9px; padding: 7px 13px;
+    color: #fff6e0; text-shadow: 0 1px 0 #5a3a1e;
+    transition: transform 0.25s, box-shadow 0.25s, border-color 0.25s; }
+  /* 七周目: 後ろの見せ場と同じ手順の札が光る (5 秒で分かる案内と動きの接続) */
+  .card.lit { border-color: #e8c832; transform: scale(1.07);
+    box-shadow: 0 0 12px rgba(232,200,50,0.6), inset 0 0 0 2px rgba(232,200,50,0.35); }
+  .num { font-style: normal; background: #e8c832; color: #4a3222; border-radius: 50%;
+    width: 22px; height: 22px; flex: none; display: flex; align-items: center;
+    justify-content: center; font-size: 14px; font-weight: bold; }
+  .arr { color: #ffe9c0; font-size: 20px; }
+  .steps .ic { width: 26px; height: 26px; flex: none; position: relative; }
+  .steps .ic-tire { border-radius: 50%; border: 6px solid #26221e;
+    background: radial-gradient(circle, #f0ead8 0 32%, rgba(0,0,0,0) 34%); }
+  .steps .ic-leave { width: 0; height: 0; border-left: 12px solid transparent;
+    border-right: 12px solid transparent; border-bottom: 22px solid #e8c832;
+    filter: drop-shadow(0 1px 0 #5a3a1e); }
+  .steps .ic-ring { border-radius: 50%; border: 6px solid #1f8a3b; background: rgba(0,0,0,0);
+    box-shadow: 0 0 0 2px #143a20; }
+  .keys { margin-top: 9px; font-size: 13px; color: #e8d5ae; line-height: 1.7; }
+  .keys b { color: #ffe9c0; }
+  /* 祭り飾りの旗の輪 (svg。読み込み時に 1 回だけ中身を入れる)。
+     十三周目: ゆっくり揺れる (点滅ではない。ART の 3 回/秒の内) */
+  .bunting { width: min(520px, 78vw); height: 22px; display: block;
+    transform-origin: 50% 0; animation: bsway 4.6s ease-in-out infinite; }
+  #end .bunting { animation-delay: -2.3s; } /* 終わりとはじめは位相をずらす */
+  @keyframes bsway { 0%, 100% { transform: rotate(-0.9deg); } 50% { transform: rotate(0.9deg); } }
+  /* 終わりの看板の札 (順位と秒。大きい字で 1 眼で分かる) */
+  .tags { display: flex; gap: 14px; justify-content: center; margin-top: 12px; }
+  .tag { background: #f6e7c8; color: #4a3222; border: 3px solid #6a4222; border-radius: 9px;
+    padding: 6px 20px; font-size: 27px; font-weight: bold;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.3), inset 0 0 0 2px rgba(255,255,255,0.45); }
+  .sign p.note { font-size: 16px; color: #ffe9c0; margin-top: 8px; }
+  /* 終わりの記録の札 (四周目: 文の行から札へ。順位と秒と同じ読み方) */
+  .tag.small { font-size: 17px; padding: 4px 14px; }
+  /* 上位 3 位の札 (五周目): 金・銀・銅の色。札の形はそのまま */
+  .tag.medal1 { background: #e8c832; }
+  .tag.medal2 { background: #d8dde2; }
+  .tag.medal3 { background: #d9a06b; }
+  /* 終わりの順位のはしご (七周目): 30 人の点。自分の位は濃い緑のふちで光る。
+     上位 3 はメダル色。終わりの 1 回だけ中身を作る (screens.js の fillEnd) */
+  .rankstrip { display: flex; gap: 5px; justify-content: center; align-items: center;
+    margin-top: 10px; }
+  .rankstrip i { width: 9px; height: 9px; border-radius: 50%;
+    background: #f6e7c8; border: 2px solid #6a4222; }
+  .rankstrip i.m1 { background: #e8c832; }
+  .rankstrip i.m2 { background: #d8dde2; }
+  .rankstrip i.m3 { background: #d9a06b; }
+  .rankstrip i.me { width: 13px; height: 13px; box-shadow: 0 0 0 3px #1f5a2a; }
+  /* 勝ちの時の花の紙片 (五周目)。読み込み時に 1 回だけ中身を作る */
+  #end-confetti { position: absolute; inset: 0; overflow: hidden;
+    display: none; pointer-events: none; }
+  #end-confetti i { position: absolute; top: -30px; border-radius: 2px;
+    animation-name: confall; animation-timing-function: linear;
+    animation-iteration-count: infinite; }
+  @keyframes confall {
+    from { transform: translateY(-40px) rotate(0deg); }
+    to { transform: translateY(105vh) rotate(560deg); } }
+  /* 新記録の札 (終わりの画面。点滅はしない) */
+  .newrec { display: none; background: #e8c832; color: #4a3222; border: 3px solid #6a4222;
+    border-radius: 7px; padding: 3px 14px; font-size: 16px; font-weight: bold;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.3); }
+  button { pointer-events: auto; background: #cfae7a; color: #4a3222; border: 4px solid #6a4222;
+    border-radius: 8px; font-size: 24px; padding: 10px 34px; cursor: pointer;
+    font-family: sans-serif; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+  button:hover { background: #e0c494; }
+  #hud { position: absolute; top: 10px; left: 12px; display: none; gap: 14px;
+    color: #fff6e0; font-size: 20px; text-shadow: 0 2px 2px rgba(0,0,0,0.6); }
+  #hud-last { position: absolute; top: 52px; left: 12px; display: none;
+    color: #ffe9c0; font-size: 22px; text-shadow: 0 2px 2px rgba(0,0,0,0.6); }
+  /* 動物が来る知らせ (RULES 6: 画面の上の小さな絵) */
+  #hud-animals { position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+    display: none; gap: 10px; align-items: center; }
+  .warn { display: flex; align-items: center; gap: 7px; background: rgba(74,50,34,0.78);
+    border: 3px solid #6a4222; border-radius: 9px; padding: 4px 12px;
+    color: #fff6e0; font-size: 17px; text-shadow: 0 1px 1px rgba(0,0,0,0.5); }
+  .ic { width: 22px; height: 22px; position: relative; flex: none; }
+  .ic-sheep { background: radial-gradient(circle at 40% 35%, #ffffff 55%, #e6e2d4);
+    border-radius: 50%; box-shadow: 0 0 0 2px #cfcaba; }
+  .ic-sheep::after { content: ''; position: absolute; right: -3px; top: 5px;
+    width: 9px; height: 12px; background: #4a4038; border-radius: 45%; }
+  .ic-cow { background: #f2efe6; border-radius: 42%; box-shadow: 0 0 0 2px #cfcaba;
+    background-image: radial-gradient(circle at 68% 62%, #7a4a2a 0 34%, transparent 36%); }
+  /* 隠れた tire の目印 (A04 六周目・八周目): tire が画面の中でも坂や岩・牛・
+     群れに隠れている時、その場所に tire の絵形 (黒いゴム + 白い軸 + 濃い緑の
+     ふち。ART: 明るい物は濃いふち) を出す。丸い点だけだと花や小石と
+     混ざるため、tire の断面のかたちにした。ゆっくりゆれるだけ
+     (ART の点滅 3 回/秒の内) */
+  #peek { position: absolute; display: none; width: 30px; height: 30px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #f4f4f4 0 24%, #26262b 25% 60%, #f4f4f4 61% 68%, #1f5a2a 69%);
+    box-shadow: 0 0 0 3px rgba(20, 40, 20, 0.55); transform: translate(-50%, -50%);
+    animation: peekpulse 0.85s ease-in-out infinite; }
+  @keyframes peekpulse {
+    0%, 100% { transform: translate(-50%, -50%) scale(1); }
+    50% { transform: translate(-50%, -50%) scale(1.18); } }
+  #arrow-edge { position: absolute; display: none; width: 0; height: 0;
+    border-left: 39px solid transparent; border-right: 39px solid transparent;
+    border-bottom: 58px solid #1f5a2a; }
+  #arrow { position: absolute; display: none; width: 0; height: 0;
+    border-left: 31px solid transparent; border-right: 31px solid transparent;
+    border-bottom: 48px solid #e8c832; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.5)); }
+  /* 隠れた自分の目印 (A04 十周目): 岩や牛が体を隠している時、頭の上に
+     赤いスカーフ色の三角 (下向き・濃い緑のふち。ART: 明るい物の濃いふち)。
+     足もとの輪は常に見えるが、その上の体は岩や牛に隠れうるため、目印で
+     体の位置を見せる。ゆれは peek と同じ 0.85 秒 (ART の点滅 3 回/秒の内) */
+  #meself { position: absolute; display: none; width: 0; height: 0;
+    border-left: 12px solid transparent; border-right: 12px solid transparent;
+    border-top: 18px solid #c8321e;
+    filter: drop-shadow(0 0 2px #1f5a2a) drop-shadow(0 2px 2px rgba(0,0,0,0.5));
+    transform: translate(-50%, -100%); animation: meselfpulse 0.85s ease-in-out infinite; }
+  @keyframes meselfpulse {
+    0%, 100% { margin-top: 0; }
+    50% { margin-top: -4px; } }
+</style>
+<script type="importmap">
+{ "imports": {
+    "three": "./vendor/three/three.module.js",
+    "three/addons/": "./vendor/three/addons/"
+} }
+</script>
+</head>
+<body>
+<div id="stage"></div>
+<div id="ui">
+  <div id="title" class="screen">
+   <div class="t-top">
+    <svg class="bunting" viewBox="0 0 300 26" preserveAspectRatio="none"></svg>
+    <div class="sign">
+      <h1>村のタイヤ追い祭り</h1>
+      <p>転がるタイヤを追いかけて、飛びつく!</p>
+      <p class="rec" id="title-rec"></p>
+    </div>
+   </div>
+   <div class="t-bottom">
+    <div class="guide">
+      <div class="steps">
+        <span class="card" id="step-1"><i class="num">1</i><i class="ic ic-tire"></i>転がるタイヤを追う</span>
+        <span class="arr">→</span>
+        <span class="card" id="step-2"><i class="num">2</i><i class="ic ic-leave"></i>飛びつく!</span>
+        <span class="arr">→</span>
+        <span class="card" id="step-3"><i class="num">3</i><i class="ic ic-ring"></i>輪が満ちるまでこらえる</span>
+      </div>
+      <div class="keys"><b>Enter</b> 始める ・ <b>← →</b> 横へ ・ <b>↑ ↓</b> 速める・ゆるめる ・
+        <b>スペース</b> 跳ぶ ・ <b>Shift / J</b> 飛びつく ・ <b>K</b> 押す・引っ張る ・
+        <b>Esc</b> 止める ・ <b>M</b> 音</div>
+    </div>
+    <button data-btn="start">始める</button>
+   </div>
+  </div>
+  <div id="hud">
+    <span id="hud-dist"></span>
+    <span id="hud-time"></span>
+    <span id="hud-streak"></span>
+  </div>
+  <div id="hud-last">最後の 1 本! 届けば勝ち</div>
+  <div id="hud-animals"></div>
+  <div id="end" class="screen">
+    <div id="end-confetti"></div>
+    <svg class="bunting" viewBox="0 0 300 26" preserveAspectRatio="none"></svg>
+    <div class="sign">
+      <h1 id="end-title"></h1>
+      <div class="tags">
+        <span class="tag" id="end-rank"></span>
+        <span class="tag" id="end-sec"></span>
+      </div>
+      <div class="rankstrip" id="end-rankstrip"></div>
+      <div class="tags"><span class="tag small" id="end-report"></span><span class="tag small" id="end-winner" style="display:none"></span></div>
+      <div class="tags"><span class="tag small" id="end-rec"></span></div>
+      <div class="tags"><span class="tag small" id="end-hist" style="display:none"></span></div>
+      <p class="note" id="end-note"></p>
+      <p style="margin: 10px 0 0;"><span class="newrec" id="end-new">新記録!</span></p>
+      <p class="rec">Enter か ボタンでですぐもう一度</p>
+    </div>
+    <button data-btn="retry">もう一度</button>
+  </div>
+  <div id="paused" class="screen">
+    <div class="sign"><h1>とまった</h1><p>Esc で続けられる</p></div>
+    <button data-btn="resume">続ける</button>
+  </div>
+  <div id="peek"></div>
+  <div id="arrow-edge"></div>
+  <div id="arrow"></div>
+  <div id="meself"></div>
+</div>
+<script type="module" src="./js/main.js"></script>
+<script>
+  // 祭り飾りの旗の輪 (svg の中身を 1 回だけ作る。毎コマの物ではない)
+  (function () {
+    const C = ['#f2d13e', '#ffffff', '#e88fb4', '#7ab0e0'];
+    for (const svg of document.querySelectorAll('svg.bunting')) {
+      let s = '<rect x="0" y="0" width="300" height="3" fill="#6a4222"/>';
+      for (let i = 0; i < 15; i++) {
+        s += '<polygon points="' + (i * 20) + ',3 ' + (i * 20 + 20) + ',3 ' +
+          (i * 20 + 10) + ',24" fill="' + C[i % 4] + '"/>';
+      }
+      svg.innerHTML = s;
+    }
+    // 勝ちの時の花の紙片 (五周目)。式で決めるので毎回おなじ。毎コマの物ではない
+    const conf = document.getElementById('end-confetti');
+    if (conf) {
+      let s = '';
+      for (let i = 0; i < 26; i++) {
+        s += '<i style="left:' + ((i * 37) % 100) + '%;background:' + C[i % 4] +
+          ';animation-duration:' + (2.6 + (i % 7) * 0.25) + 's;animation-delay:-' +
+          ((i * 0.53) % 3).toFixed(2) + 's;width:' + (8 + (i % 3) * 3) +
+          'px;height:' + (12 + (i % 4) * 3) + 'px"></i>';
+      }
+      conf.innerHTML = s;
+    }
+  })();
+</script>
+</body>
+</html>

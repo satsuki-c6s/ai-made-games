@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>こもれび村のごちそう牧場</title>
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">
+{ "imports": {
+    "three": "./vendor/three/three.module.js",
+    "three/addons/": "./vendor/three/addons/"
+} }
+</script>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="hud" class="hidden">
+  <span id="hudWood">木材 0</span>
+  <span id="hudMoney">お金 0</span>
+  <span id="hudCarry">荷物 0/10</span>
+</div>
+
+<!-- お金が 増えた時だけ 一瞬 出る 小さい +N (I17 3周目・ART: 飛び出す数字は 小さく短く) -->
+<span id="hudGain" class="hidden"></span>
+
+<div id="padLabel" class="hidden"></div>
+<div id="goalHint" class="hidden"></div>
+<div id="dragStick" class="hidden"><div id="dragKnob"></div></div>
+
+<div id="title">
+  <!-- I19 3周目: 木漏れ日の 光の 粒子 (字は 無い・pointer-events none) -->
+  <div id="motes" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+  <div id="logo">
+    <div class="logo-row">
+      <span class="leaf leaf-l"></span>
+      <span class="logo-sub">こもれび村の</span>
+      <span class="leaf leaf-r"></span>
+    </div>
+    <div class="logo-main"><span class="warm">ごちそう</span>牧場</div>
+  </div>
+  <div id="titleBtns">
+    <button id="continueBtn" class="hidden" type="button">つづきから</button>
+    <button id="newGameBtn" class="hidden" type="button">はじめから</button>
+  </div>
+  <p class="start" id="startHint">Enter か クリックで はじめる</p>
+  <p class="hint">矢印キー / WASD / ドラッグで あるく・ちかくに よるだけ・M で おとと うた</p>
+</div>
+
+<div id="pauseOverlay" class="hidden">
+  <!-- I30 3周目: 村の 木の 札 パネル (題の ロゴと 同じ 木と 粘土の 形)。
+       止まった 瞬間の 村の まとめを 小さい 2 行で 載せる -->
+  <div id="pauseCard">
+    <p><span class="leaf leaf-l"></span>いちじていし<span class="leaf leaf-r"></span></p>
+    <div id="pauseSum">
+      <div id="pauseSum1"></div>
+      <div id="pauseSum2"></div>
+    </div>
+    <div id="pauseBtns">
+      <button id="resumeBtn" type="button">つづける</button>
+      <button id="toTitleBtn" type="button">タイトルへ</button>
+      <button id="soundBtn" type="button">おと: オン</button>
+    </div>
+    <small>Esc か クリックで つづける・M で おと</small>
+  </div>
+</div>
+
+<script type="module" src="./main.js"></script>
+</body>
+</html>

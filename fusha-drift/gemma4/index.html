@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>風車谷ドリフト杯</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #000; font-family: sans-serif; }
+        canvas { display: block; }
+        #ui {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            color: white;
+            display: none;
+            font-family: 'Arial Black', sans-serif;
+        }
+        #hud-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+        /* Common semi-transparent background style */
+        #hud-top-left, #hud-top-right, #hud-bottom-left, #hud-bottom-right, #hud-item-frame {
+            background: rgba(0, 0, 0, 0.4);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 8px;
+            padding: 5px;
+        }
+        
+        /* Top Left: Lap & Position */
+        #hud-top-left {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            min-width: 120px;
+        }
+        #hud-lap-container {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            margin-bottom: 5px;
+        }
+        #hud-lap-text {
+            font-size: 1.2rem;
+            margin-bottom: 2px;
+        }
+        #hud-lap-bar-bg {
+            width: 100%;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        #hud-lap-bar-fill {
+            width: 0%;
+            height: 100%;
+            background: #44FF44;
+            transition: width 0.3s;
+        }
+        #hud-pos-text {
+            font-size: 2.5rem;
+            font-weight: bold;
+            text-shadow: 0 0 10px rgba(255,255,255,0.5);
+        }
+
+        /* Top Right: Time */
+        #hud-top-right {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            padding: 10px 20px;
+        }
+        #hud-time-text {
+            font-size: 2rem;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Bottom Left: Speed & Item */
+        #hud-bottom-left {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            display: flex;
+            align-items: flex-end;
+            gap: 15px;
+        }
+        #hud-speed-container {
+            position: relative;
+            width: 100px;
+            height: 100px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        #hud-speed-text {
+            position: absolute;
+            bottom: -5px;
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+        #hud-item-container {
+            width: 60px;
+            height: 60px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        #hud-item-frame {
+            width: 50px;
+            height: 50px;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        /* Bottom Right: Map */
+        #hud-bottom-right {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            padding: 5px;
+        }
+
+        /* Center: Last Lap Notification */
+        #hud-center-notice {
+            position: absolute;
+            top: 40%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 5rem;
+            font-weight: bold;
+            color: #FFFF44;
+            text-shadow: 0 0 20px rgba(255, 255, 0, 0.8);
+            opacity: 0;
+            transition: opacity 0.5s;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+        .screen {
+            display: none;
+            pointer-events: auto;
+            text-align: center;
+        }
+        #title-screen { display: block; }
+        #result-screen { font-size: 2rem; }
+        h1 { font-size: 4rem; margin: 0; }
+        .btn {
+            margin-top: 20px;
+            padding: 10px 20px;
+            background: rgba(255,255,255,0.2);
+            border: 2px solid white;
+            color: white;
+            cursor: pointer;
+            pointer-events: auto;
+            font-size: 1.5rem;
+        }
+    </style>
+</head>
+<body>
+    <div id="ui">
+        <div id="hud">
+            <div id="hud-container">
+                <!-- Top Left: Lap & Position -->
+                <div id="hud-top-left">
+                    <div id="hud-lap-container">
+                        <div id="hud-lap-text">1/3</div>
+                        <div id="hud-lap-bar-bg">
+                            <div id="hud-lap-bar-fill"></div>
+                        </div>
+                    </div>
+                    <div id="hud-pos-text">1位</div>
+                </div>
+
+                <!-- Top Right: Time -->
+                <div id="hud-top-right">
+                    <div id="hud-time-text">00:00.00</div>
+                </div>
+
+                <!-- Bottom Left: Speed & Item -->
+                <div id="hud-bottom-left">
+                    <div id="hud-speed-container">
+                        <canvas id="hud-speed-canvas" width="100" height="100"></canvas>
+                        <div id="hud-speed-text">0</div>
+                    </div>
+                    <div id="hud-item-container">
+                        <div id="hud-item-frame">
+                            <canvas id="hud-item-canvas" width="50" height="50"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bottom Right: Map -->
+                <div id="hud-bottom-right">
+                    <canvas id="hud-map-canvas" width="150" height="150"></canvas>
+                </div>
+
+                <!-- Center: Last Lap Notification -->
+                <div id="hud-center-notice"></div>
+            </div>
+        </div>
+
+        <div id="title-screen" class="screen">
+            <h1>風車谷ドリフト杯</h1>
+            <p>コースを選んでください</p>
+            <div style="display: flex; gap: 10px; justify-content: center; margin-top: 10px;">
+                <button class="btn" onclick="window.selectCourse(0)">1: 果樹園</button>
+                <button class="btn" onclick="window.selectCourse(1)">2: 崖沿い</button>
+                <button class="btn" onclick="window.selectCourse(2)">3: 尾根</button>
+            </div>
+            <p style="margin-top: 20px;">Enter または クリックでスタート</p>
+        </div>
+
+        <div id="countdown-screen" class="screen">
+            <h1 id="countdown-text">3</h1>
+        </div>
+
+        <div id="result-screen" class="screen">
+            <h1>結果</h1>
+            <div id="result-list"></div>
+            <p>Enter または クリックでリトライ</p>
+        </div>
+    </div>
+
+    <script type="importmap">
+    { "imports": {
+        "three": "./vendor/three/three.module.js",
+        "three/addons/": "./vendor/three/addons/"
+    } }
+    </script>
+    <script type="module" src="./main.js"></script>
+</body>
+</html>

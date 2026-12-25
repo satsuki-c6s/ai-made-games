@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>こもれび村のごちそう牧場</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": {
+    "three": "./vendor/three/three.module.js",
+    "three/addons/": "./vendor/three/addons/"
+} }
+</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="padlabels" class="hidden"></div>
+
+<div id="guide-label"></div>
+
+<div id="hud" class="hidden">
+  <div id="hud-money" class="chip">お金 0</div>
+  <div id="hud-wood" class="chip">村木材 0</div>
+  <div id="hud-carry" class="chip">背中 0 / 10</div>
+  <div id="hud-sound" class="chip hidden">おとOFF (M で ON)</div>
+</div>
+
+<div id="title">
+  <div id="title-logo">
+    <div class="logo-sun"></div>
+    <div class="logo-board">
+      <span class="logo-leaf leaf-a"></span>
+      <span class="logo-leaf leaf-b"></span>
+      <span class="logo-leaf leaf-c"></span>
+      <div class="logo-line1">こもれび村の</div>
+      <div class="logo-line2">ごちそう牧場</div>
+    </div>
+  </div>
+  <p class="sub">きりを運んで、柵を建てて、村を おおきく しよう</p>
+  <div id="title-buttons">
+    <div class="tbtn" id="title-start">はじめる</div>
+    <div class="tbtn tbtn-fresh hidden" id="title-fresh">はじめから</div>
+  </div>
+  <p class="hint">Enter か クリックで すぐ はじまる</p>
+</div>
+
+<div id="paused" class="hidden">
+  <div id="pause-panel">
+    <div id="pause-title">いちじていし</div>
+    <div class="pbtn" id="pause-resume">つづける (Esc)</div>
+    <div class="pbtn" id="pause-sound">おと ON (M で OFF)</div>
+    <div class="pbtn pbtn-brown" id="pause-to-title">タイトルへ</div>
+  </div>
+</div>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>

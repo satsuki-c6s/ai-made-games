@@ -1,0 +1,513 @@
+/* おかしの箱づめ日和 — 晴れた昼の焼き菓子の店 (ART.md) */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  background: #749cb2; /* うすい水色の壁 (ART: 画面の平均 110〜190) */
+  font-family: "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Yu Gothic", sans-serif;
+  color: #4a2c1a; /* こげ茶の字 */
+}
+
+#stage {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 1280px; height: 720px;
+  transform-origin: center center;
+  /* A08 3 周目: 1280×720 の枠の外に字や絵を出さない (小さい画面でも全部入る)。 */
+  overflow: hidden;
+}
+
+#scene { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; }
+
+.hidden { display: none !important; }
+
+/* --- 遊ぶ画面の HTML --- */
+#hud { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; pointer-events: none; }
+
+/* A08 2 周目: 字は ART の「こげ茶の字に明るい地」。店の景色 (窓のまぐさ) が
+   字の後ろを横切らないよう、題字はうすい地の札にする。 */
+.panel-title {
+  display: inline-block;
+  font-size: 20px; font-weight: bold; color: #6b3f2a;
+  background: #e9d7b4; border-radius: 10px; padding: 2px 12px;
+  margin: 6px 0 4px;
+}
+
+#hud-left {
+  position: absolute; left: 36px; top: 96px; width: 380px;
+}
+/* 箱のまわり (boxfx.js): ふたとリボンを重ねる為の箱。完成すると左へすべって出る。 */
+#box-wrap { position: relative; width: fit-content; }
+#box-lid {
+  position: absolute; inset: -8px; z-index: 2;
+  background: #c4762a; border: 3px solid #8a5220; border-radius: 12px;
+  opacity: 0; transform: translateY(-112%);
+  /* A04 2 周目: ふちの光と下の陰 (贈り物のふたの縁)。 */
+  box-shadow: inset 0 0 0 2px rgba(255, 236, 200, 0.35), inset 0 -6px 0 rgba(90, 50, 15, 0.18);
+}
+#box-lid::after { /* ふたの取手 (A04 2 周目) */
+  content: ''; position: absolute; left: 50%; top: 40%; width: 30px; height: 10px;
+  margin-left: -15px; border-radius: 6px; background: #8a5220;
+}
+#box-ribbon {
+  position: absolute; inset: -8px; z-index: 3; pointer-events: none;
+  opacity: 0;
+}
+/* A04 8 周目 (前の周より一段良く): リボンは「かける」 acts — かかる前に帯と輪っかは
+   規模 0 で隠れる (boxfx.js の update が 帯を巻いて → 輪っかをはねさせてかける)。
+   scale は transform と別の css プロパティ — 輪っかの rotate を失わない為。 */
+#box-ribbon .rib-h { scale: 0 1; }
+#box-ribbon .rib-v { scale: 1 0; }
+#box-ribbon .rib-loop, #box-ribbon .rib-loop.r, #box-ribbon .rib-tail,
+#box-ribbon .rib-tail.r, #box-ribbon .rib-knot { scale: 0; }
+#box-ribbon .rib-v { position: absolute; left: 50%; top: 0; bottom: 0; width: 16px; margin-left: -8px; background: #b05f1d; }
+#box-ribbon .rib-h { position: absolute; top: 50%; left: 0; right: 0; height: 16px; margin-top: -8px; background: #b05f1d; }
+#box-ribbon .rib-knot { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: #8a5220; }
+/* A04 4 周目: 結びつのつや (光の 1 点)。 */
+#box-ribbon .rib-knot::after {
+  content: ''; position: absolute; left: 5px; top: 4px; width: 9px; height: 6px;
+  border-radius: 50%; background: rgba(255, 236, 200, 0.45);
+}
+/* A04 2 周目: リボンの結び目 (輪 2 つ・垂れた端 2 つ)。結び目の下にある。 */
+#box-ribbon .rib-loop { position: absolute; left: 50%; top: 50%; width: 38px; height: 24px; margin: -12px 0 0 -38px; border-radius: 50%; background: #b05f1d; transform: rotate(-26deg); }
+#box-ribbon .rib-loop.r { margin: -12px 0 0 0; transform: rotate(26deg); }
+#box-ribbon .rib-tail { position: absolute; left: 50%; top: 50%; width: 12px; height: 36px; margin: 4px 0 0 -22px; border-radius: 0 0 6px 6px; background: #a0561b; transform: rotate(16deg); }
+#box-ribbon .rib-tail.r { margin: 4px 0 0 10px; transform: rotate(-16deg); }
+#box-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 44px);
+  grid-template-rows: repeat(4, 44px);
+  gap: 4px;
+  background: #c9ad82; /* A04 4 周目: 4 × 6 の仕切りが深めて読める (くぼみの地) */
+  border: 3px solid #7d5730;
+  border-radius: 10px;
+  padding: 8px;
+  width: fit-content;
+}
+/* A04 4 周目: ふたの陰 (boxfx.js が opacity を動かす)。grid の上・ふた (z 2) の下。
+   ふたが閉まるにつれお菓子の上を暗く覆う — 「中を覆って閉まる」絵。 */
+#box-shade {
+  position: absolute; inset: 0; z-index: 1; border-radius: 10px;
+  background: #4a2c1a; opacity: 0; pointer-events: none;
+}
+.box-cell {
+  width: 44px; height: 44px;
+  background: #e8dcc4;
+  border: 1px solid #bfa87e; /* A04 4 周目: 仕切りの線を少し深く (4 × 6 が読める) */
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  /* A04 2 周目: 4 × 6 の仕切りがくぼんで見える陰。 */
+  box-shadow: inset 0 2px 4px rgba(122, 90, 52, 0.28);
+}
+/* 3 れんさ以上で届いたお菓子の仕切り (A09 2 周目): うすい金の光が 0.45 秒でしむ
+   (boxfx.js がクラスを付けて update が抜く)。箱へ飛ぶ動きの「着いた」の答え。 */
+.box-cell.cell-glow { animation: cell-glow 0.45s ease-out; }
+@keyframes cell-glow {
+  0% { background: #ffe9a8; box-shadow: 0 0 10px rgba(255, 205, 110, 0.9), inset 0 2px 4px rgba(122, 90, 52, 0.28); }
+  100% { background: #e8dcc4; box-shadow: inset 0 2px 4px rgba(122, 90, 52, 0.28); }
+}
+/* A04 4 周目: お菓子が入った重さで仕切りが很小沈んで定まる (0.2 秒)。
+   金の光と同時の時は 2 つの animation を並べる (性質の違う物同士)。 */
+.box-cell.cell-land { animation: cell-land 0.2s ease-out; }
+.box-cell.cell-glow.cell-land { animation: cell-glow 0.45s ease-out, cell-land 0.2s ease-out; }
+@keyframes cell-land {
+  0% { transform: scale(1.05, 0.88); }
+  60% { transform: scale(0.99, 1.03); }
+  100% { transform: scale(1, 1); }
+}
+/* A04 4 周目: 箱が左へすべって出ていった所に舞う粉 (boxfx.js が動かす)。 */
+.box-dust {
+  position: absolute; left: 0; top: 0; width: 12px; height: 12px;
+  border-radius: 50%; background: #e8dcc4; z-index: 40; pointer-events: none;
+  will-change: transform, opacity;
+}
+/* A04 5 周目: お菓子が仕切り着く所へ舞う很小的な粉 (出口の粉より很小)。 */
+.box-dust.puff { width: 8px; height: 8px; }
+/* A04 5 周目: 新しい箱の仕切りは上から行ごとに現れる (boxfx.js が box-intro を
+   付けて update が抜く)。箱が「組み上がる」絵 — 縮みのバウンドと別軸。 */
+#box-grid.box-intro .box-cell { animation: cell-in 0.16s ease-out backwards; }
+#box-grid.box-intro .box-cell:nth-child(n+7):nth-child(-n+12) { animation-delay: 0.05s; }
+#box-grid.box-intro .box-cell:nth-child(n+13):nth-child(-n+18) { animation-delay: 0.1s; }
+#box-grid.box-intro .box-cell:nth-child(n+19) { animation-delay: 0.15s; }
+@keyframes cell-in {
+  0% { opacity: 0; transform: scale(0.7); }
+  100% { opacity: 1; transform: scale(1); }
+}
+/* 仕切りに入ったお菓子 (boxfx.js が届いた順に入れる)。種類のかたちは ART の表の形。
+   A04 3 周目: はじけて収まる — 少し越えて沈み込んで定まる (お菓子が入った絵)。 */
+.box-cell .shape { animation: box-pop 0.15s ease-out; }
+@keyframes box-pop {
+  0% { transform: scale(1.4); }
+  55% { transform: scale(0.9); }
+  100% { transform: scale(1); }
+}
+/* 盤から箱へ飛んでいるお菓子 (1 つずつ)。stage 内の座標で動かす。
+   A04 3 周目: やわらかい影で「空中を飛んでいる」深さを付ける。 */
+.fly-sweet {
+  position: absolute; left: 0; top: 0; width: 40px; height: 40px; z-index: 40;
+  pointer-events: none; display: flex; align-items: center; justify-content: center;
+  will-change: transform;
+  filter: drop-shadow(0 3px 3px rgba(90, 60, 30, 0.35));
+}
+/* 3 れんさ以上で箱へ飛ぶお菓子のまわりの金の光 (A09)。影は残して光を足す。 */
+.fly-sweet.glow3 { filter: drop-shadow(0 3px 3px rgba(90, 60, 30, 0.35)) drop-shadow(0 0 5px rgba(255, 205, 110, 0.9)); }
+/* A09 4 周目: 3 れんさ以上で箱へ飛ぶお菓子が空中に残す金のすじ (boxfx.js が
+   動かして 0.4 秒でしむ)。飛んだ道が「光って飛んだ」と読める很小的な粒。 */
+.fly-trail {
+  position: absolute; left: 0; top: 0; width: 10px; height: 10px;
+  border-radius: 50%; background: #ffd27a; z-index: 39; pointer-events: none;
+  will-change: transform, opacity;
+}
+/* お菓子 5 種類の形 (小さい版)。輪郭と色で見分ける (ART)。顔は付けない。
+   A04 7 周目 (前の周より一段良く): 盤のお菓子の飾り (粒 5・クリーム帯・砂糖のふち)
+   も小さい版に付ける — 「消えた種類の形のまま入る」が飾りまで含めて読める。
+   こげ茶のふち (ART) は其のまま — 飾りは地の上の很小的な点と帯 only。 */
+.shape { position: relative; flex: none; }
+.shape.k1 { width: 34px; height: 34px; border-radius: 50%; background: #3b2314; }
+/* いちごのドーナツ: 白い粒 5 つ (粉の輪の上・穴の外)。 */
+.shape.k1::before { content: ''; position: absolute; inset: 3px; border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 14%, #fff 0 2.2px, transparent 2.6px),
+    radial-gradient(circle at 86% 42%, #fff 0 2.2px, transparent 2.6px),
+    radial-gradient(circle at 72% 82%, #fff 0 2.2px, transparent 2.6px),
+    radial-gradient(circle at 28% 82%, #fff 0 2.2px, transparent 2.6px),
+    radial-gradient(circle at 14% 42%, #fff 0 2.2px, transparent 2.6px),
+    #f0789a; }
+.shape.k1::after { content: ''; position: absolute; inset: 11px; border-radius: 50%; background: #e8dcc4; }
+/* レモンのケーキ: 白いクリームの帯 1 本 (三角の真ん中を横切る)。 */
+.shape.k2 { width: 38px; height: 34px; background: #3b2314; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.shape.k2::before { content: ''; position: absolute; inset: 3px 4px;
+  background: linear-gradient(to bottom, transparent 0 40%, #fff6e8 40% 56%, transparent 56%), #f6cc3c;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.shape.k3 { width: 34px; height: 34px; background: #6b3f2a; border: 2px solid #3b2314; border-radius: 6px; box-sizing: border-box; }
+.shape.k3::before { content: ''; position: absolute; left: 2px; right: 2px; top: 50%; height: 2px; margin-top: -1px; background: #a0714f; }
+.shape.k3::after { content: ''; position: absolute; top: 2px; bottom: 2px; left: 50%; width: 2px; margin-left: -1px; background: #a0714f; }
+.shape.k4 { width: 38px; height: 36px; background: #3b2314; clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+.shape.k4::before { content: ''; position: absolute; inset: 3px; background: #4f7fd9; clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+/* ブルーベリーの星のクッキー: 白い砂糖のふち (角 5 つの很小的な粒)。 */
+.shape.k4::after { content: ''; position: absolute; inset: 0;
+  clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+  background:
+    radial-gradient(circle at 50% 10%, #fff 0 2.4px, transparent 2.8px),
+    radial-gradient(circle at 88% 36%, #fff 0 2.4px, transparent 2.8px),
+    radial-gradient(circle at 72% 82%, #fff 0 2.4px, transparent 2.8px),
+    radial-gradient(circle at 28% 82%, #fff 0 2.4px, transparent 2.8px),
+    radial-gradient(circle at 12% 36%, #fff 0 2.4px, transparent 2.8px); }
+.shape.k5 { width: 40px; height: 22px; border-radius: 11px; background: #3b2314; }
+.shape.k5::before { content: ''; position: absolute; inset: 2px; border-radius: 9px; background: repeating-linear-gradient(65deg, #63ae4b 0 9px, #ffffff 9px 11px, #63ae4b 11px 20px); }
+/* 箱の数は一目で分かる大きさに (A08 2 周目: 28 px)。 */
+#box-count { font-size: 28px; color: #6b3f2a; font-weight: bold; }
+/* A08 3 周目: 数は札の字より大きい — 「完成した箱」の数が先に読める。
+   A08 7 周目: inline-block — 数が 変わった時の はじけ (num-pop) が動く為。
+   A08 9 周目 (回 118): 40 → 44 px — 数の梯子 (てん 56 > 箱 44 > 最高点 34)
+   の真ん中を一段強く。 */
+#box-count-num { display: inline-block; font-size: 44px; font-weight: bold; color: #4a2c1a; }
+/* A08 2 周目: 箱の数・速さ・つめた数を 1 つのうすい地のカードに。
+   青い壁に直接書かず、ART の「こげ茶の字に明るい地」にする。 */
+#info-card {
+  background: #e9d7b4; border: 3px solid #8f683f; border-radius: 16px;
+  padding: 10px 16px; margin-top: 12px;
+}
+/* 落ちる速さ (RULES 3 の式)。点検と遊び人が画面上で確かめられるように出す。 */
+#speed-line { font-size: 20px; margin-top: 6px; color: #6b3f2a; font-weight: bold; }
+/* 速さの式 (RULES 3)。点検が写真から式まで確かめられるように出す。
+   A08 5 周目: 18 px の底を 20 に上げた (HUD の字は全部 20 px 以上)。 */
+#speed-formula { font-size: 20px; margin-top: 2px; color: #6b3f2a; }
+/* つめた数 ( monotonic )。左の箱は 24 で wrap する為、箱の数はここから
+   floor(つめた / 24) でいつでも確かめられる (点検の箱の拉致の為)。 */
+#packed-line { font-size: 20px; margin-top: 2px; color: #6b3f2a; }
+
+#hud-right {
+  position: absolute; right: 36px; top: 96px; width: 360px; text-align: left;
+  /* A08 2 周目: 全面のカードはにしない — 右の棚と粉の袋 (ART の景色) を
+     隠さない為。字ひとつずつをうすい地の札にする (ART: こげ茶の字に明るい地)。 */
+}
+/* A08 3 周目: 札と数を 1 行ずつ (flex)。行が折り返さず、札の位置が動かない。 */
+.stat-row { display: flex; align-items: center; gap: 10px; }
+#next-list { display: flex; flex-direction: column; gap: 8px; }
+/* いまの箱の入り (右の点)。24 個ずつ、入った数だけ orange。
+   点は 18 px にして一目で分かる大きさに (A08 2 周目)。
+   A08 8 周目 (回 107): 12 個 × 2 行の一様な格子から、箱と同じ 6 個 × 4 行へ —
+   点の行が箱の行の影になり、入りは 1 個ずつ数えるでなく一目で読める
+   (満杯の行 + はみ出し。6 個までなら数えずに読める)。行のすき間 (8 px) を
+   列のすき間 (5 px) より広くして、4 行が 4 行として読めるように。
+   A08 9 周目 (回 118): 点は 18 → 22 px — 箱の cell (44 px) の半分の大きさ。
+   点の行が箱の行の「半分」の影になり、入りは大きさでも読める
+   (梯子の底 18 px から一段上げて、札の字 20 px の梯子にも乗る)。 */
+#pip-label {
+  display: inline-block; font-size: 20px; color: #6b3f2a; margin: 8px 0 4px;
+  background: #e9d7b4; border-radius: 10px; padding: 2px 10px;
+}
+#box-pips { display: flex; flex-wrap: wrap; column-gap: 5px; row-gap: 8px; width: 158px; margin: 0 0 2px; }
+.pip { width: 22px; height: 22px; border-radius: 50%; background: #e8dcc4; border: 1px solid #cbb894; }
+.pip.on { background: #b05f1d; border-color: #7d5730; }
+.next-row { display: flex; align-items: center; gap: 10px; font-size: 20px; }
+/* A08 2 周目: 右の札はうすい地 (青い壁の上でも読める)。 */
+.next-label {
+  display: inline-block; color: #6b3f2a; font-size: 20px; min-width: 70px;
+  background: #e9d7b4; border-radius: 10px; padding: 2px 10px;
+}
+/* A08 4 周目: つぎ 2 組はうすい地の札の上 (青い壁の上でも読める)。
+   かたちはお菓子そのもの (.shape k1〜k5) — 色面でなく形と色で分かる。 */
+.next-pair { display: flex; gap: 6px; background: #e9d7b4; border-radius: 12px; padding: 5px 8px; }
+.next-chip { width: 52px; height: 52px; display: flex; align-items: center; justify-content: center; }
+/* かたちの拡大 (34 px の最小 → 44.2 px)。箱の仕切りと同じ絵の言葉。 */
+.next-chip .shape { transform: scale(1.3); }
+/* A08 5 周目: つぎ 2 組の大きさの梯子 — 「つぎ」はサイズで先に読まれる。
+   A08 9 周目 (回 118): 梯子を一段強く — 1 行目 64 px の枠・1.6 倍
+   (最小 34 → 54.4 px)、2 行目 其のまま 52 px・1.3 倍 (44.2 px)。
+   差 (54.4 vs 44.2 px) が一目で読める。行の幅は
+   札 70 + 隙間 10 + 地 16 + 2×64 + 6 = 234 < panel 360 px の内。 */
+.next-row:first-child .next-chip { width: 64px; height: 64px; }
+.next-row:first-child .next-chip .shape { transform: scale(1.6); }
+/* てんはいちばん大きい字 (A08 2 周目: 46 px)。最高点はその下の 34 px。
+   数はうすい地の札の上 (ART: こげ茶の字に明るい地)。 */
+/* A08 3 周目: 札の幅を固定 (min-width) — 数が伸びても札の位置は動かない。
+   桁が並ぶ字 (tabular-nums) で列のずれも止める。 */
+/* A08 5 周目: 50 → 56 px — 梯子の先 (56 > 箱 40 > 最高点 34) を一段強める。
+   6 桁でも 札 70 + 隙間 10 + 数 234 = 314 < panel 360 px の内。 */
+#score {
+  display: inline-block; font-size: 56px; font-weight: bold; color: #4a2c1a;
+  background: #e9d7b4; border-radius: 14px; padding: 0 16px; line-height: 1.15;
+  min-width: 132px; text-align: center; font-variant-numeric: tabular-nums;
+}
+#best {
+  display: inline-block; font-size: 34px; font-weight: bold; color: #4a2c1a;
+  background: #e9d7b4; border-radius: 12px; padding: 0 14px; line-height: 1.15;
+  min-width: 96px; text-align: center; font-variant-numeric: tabular-nums;
+}
+/* A08 7 周目: 数と札が 変わった時に 1 回だけ はじける — 目が変わりに向く
+   (「点と箱の数は一目で分かる」の答え)。0.18 秒の 1 回 (明滅でない — ART)。
+   つぎ 2 組の札も 組が 変わった時に同じ はじけ (main.js の chipColor)。 */
+#score.num-pop, #best.num-pop, #box-count-num.num-pop, .next-chip.num-pop { animation: num-pop 0.18s ease-out; }
+@keyframes num-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+/* れんさの字 (盤のすぐ外・盤のお菓子に重ねない)。大きさは fx.js が
+   れんさの数ごとに 1.2 / 1.5 / 1.8 倍にする (RULES 9)。上中心で広げる。 */
+#chain-text {
+  /* 盤のすぐ外 (盤の上 84 px)。はね (4 れんさ 1.4 倍) してもお菓子 (上 86 px) に重ねない。 */
+  position: absolute; left: 465px; top: 6px; width: 350px;
+  text-align: center; line-height: 1; transform-origin: top center;
+  font-size: 30px; font-weight: bold; color: #b05f1d;
+  min-height: 40px;
+  /* A08 6 周目: 字と落ちる組の受け渡し — 新しい組が出ると 0.3 秒でしむ。
+     出口から落ちる組 (相方は段 12・上ふち 36 px) がこの所を通る為、
+     字をお菓子の上に重ねない (RULES 7「盤のお菓子に重ねない」)。 */
+  transition: opacity 0.3s ease-out;
+}
+/* A08 6 周目: 新しい組が出た時、字は退く (main.js の spawnPair が付ける・
+   syncHud が次のれんさで外す — 字がまた現れる)。 */
+#chain-text.yield { opacity: 0; }
+/* A09 4 周目: 3 れんさ以上の金の字の 1 回の「きら」 — 光って収まる (0.55 秒)。
+   明滅ではない (ART: 1 秒に 3 回より多くしない)。fx.js がクラスを張り直す。 */
+#chain-text.glint { animation: chain-glint 0.55s ease-out; }
+@keyframes chain-glint {
+  0% { filter: brightness(1); }
+  35% { filter: brightness(1.45) drop-shadow(0 0 10px rgba(255, 205, 110, 0.95)); }
+  100% { filter: brightness(1); }
+}
+
+/* --- 題の画面 (A07 2 周目) --- */
+/* 盤の真ん中を開ける: 題は上の横断幕・説明とボタンは盤の右のカード。
+   お菓子がケースに積もる動き (screens.js) がまるごと見える。暗い幕は掛けない
+   (ART: 盤のお菓子を見せない幕はだめ・店が明るいまま)。 */
+#title {
+  position: absolute; left: 0; top: 0; width: 1280px; height: 720px;
+}
+#title-banner {
+  position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+  background: #e9d7b4;
+  border: 4px solid #8f683f;
+  border-radius: 22px;
+  padding: 8px 44px;
+  text-align: center;
+  box-shadow: 0 10px 30px rgba(120, 80, 40, 0.25);
+  /* A07 4 周目: 横断幕が「掛けられる」絵 — 上から下って很小越えて収まる
+     (1 回の入り。明滅ではない — ART: 1 秒に 3 回より多くしない)。 */
+  animation: banner-drop 0.7s ease-out backwards;
+}
+@keyframes banner-drop {
+  0% { transform: translate(-50%, -60px); opacity: 0; }
+  70% { transform: translate(-50%, 5px); opacity: 1; }
+  100% { transform: translate(-50%, 0); opacity: 1; }
+}
+/* 大きく読みやすい題 (84 px — 5 周目で 76 から一段大きく・letter-spacing で一文字ずつ)。
+   A08 2 周目: nowrap で 1 行に (前に「箱づ/め日和」と語中で折れていた)。 */
+#title-banner h1 {
+  font-size: 84px; color: #6b3f2a; white-space: nowrap;
+  letter-spacing: 4px; line-height: 1.15;
+  /* A07 3 周目: うすい明線の刻印 — 明るい地の上でも字のふちが読める。 */
+  text-shadow: 0 2px 0 rgba(255, 246, 232, 0.55);
+}
+/* A08 2 周目: 420 px に広げ、3 行目 (矢印の文) が 1 行におさまる。
+   左端 836 px は盤の右 815 px より右 (盤を隠さない)。 */
+#title-card {
+  position: absolute; right: 24px; top: 50%; transform: translateY(-50%);
+  width: 420px;
+  background: #e9d7b4;
+  border: 4px solid #8f683f;
+  border-radius: 22px;
+  padding: 30px;
+  text-align: center;
+  box-shadow: 0 10px 30px rgba(120, 80, 40, 0.25);
+  /* A07 5 周目: 横断幕が下ったあと、カードが上から很小現れる — 画面が
+     「組み上がる」 (1 回の入り。明滅ではない — ART)。translateY(-50%) の
+     位置を壊さない為、keyframes の両端に -50% を持つ。 */
+  animation: card-rise 0.5s ease-out 0.25s backwards;
+}
+@keyframes card-rise {
+  0% { opacity: 0; transform: translateY(calc(-50% + 26px)); }
+  100% { opacity: 1; transform: translateY(-50%); }
+}
+#howto p { font-size: 22px; margin: 10px 0; color: #4a2c1a; }
+#howto strong { color: #b05f1d; }
+#start-btn {
+  margin-top: 28px;
+  font-size: 24px; font-family: inherit;
+  color: #fff6e8; background: #c4762a;
+  border: none; border-radius: 14px;
+  padding: 14px 40px; cursor: pointer;
+  pointer-events: auto;
+}
+#start-btn:hover { background: #a9631d; }
+
+/* --- 終わり画面 (RULES 6)。題の画面と同じあたたかい色 (ART: 平均 110〜190) --- */
+#over {
+  position: absolute; left: 0; top: 0; width: 1280px; height: 720px;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(74, 52, 36, 0.22);
+}
+#over-card {
+  background: #e9d7b4;
+  border: 4px solid #8f683f;
+  border-radius: 22px;
+  padding: 36px 60px;
+  text-align: center;
+  box-shadow: 0 10px 30px rgba(120, 80, 40, 0.25);
+  /* A07 5 周目: 終わりカードは灰色がかり (0.8 秒) のあと「やってくる」 —
+     突然現れでなく很小越して収まる (1 回。明滅ではない — ART)。
+     #over の hidden が外れるたび再生される。 */
+  animation: over-card-in 0.4s ease-out backwards;
+}
+@keyframes over-card-in {
+  0% { opacity: 0; transform: scale(0.94); }
+  100% { opacity: 1; transform: scale(1); }
+}
+#over-card h1 {
+  font-size: 44px; color: #6b3f2a; margin-bottom: 20px; letter-spacing: 2px;
+  /* A07 6 周目: 題の h1 と同じ刻印の明線 — 明るい地の上でも字のふちが読める。 */
+  text-shadow: 0 2px 0 rgba(255, 246, 232, 0.55);
+}
+#over-stats { display: flex; flex-direction: column; gap: 10px; min-width: 420px; }
+/* A07 6 周目: 終わりカードの 4 行は上から順に很小越して上がる — カードが
+   「組み上がる」 (箱の列の 0.06 秒ずつと同じ形。1 回の入り。明滅ではない — ART)。
+   backwards で行ごとの delay の前も透明に (card-rise の型の内)。 */
+#over-stats .over-row { animation: over-row-in 0.32s ease-out backwards; }
+#over-stats .over-row:nth-child(2) { animation-delay: 0.07s; }
+#over-stats .over-row:nth-child(3) { animation-delay: 0.14s; }
+#over-stats .over-row:nth-child(4) { animation-delay: 0.21s; }
+@keyframes over-row-in {
+  0% { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+/* 完成した箱を並べる (RULES 6・A07)。多い時は「ほか N」 (screens.js)。 */
+#over-boxrow {
+  display: flex; flex-wrap: wrap; gap: 14px;
+  justify-content: center; align-items: flex-end;
+  margin-top: 22px; min-height: 46px;
+  /* A07 3 周目: 箱の列のしたにうすい木の棚の線 — 「並べた」絵。
+     箱が 0 の時も棚の線は残る (空の棚の絵)。 */
+  padding-bottom: 8px;
+  border-bottom: 4px solid #a0714f;
+}
+/* 完成した箱は贈り物の箱 (A07 2 周目): ふた・帯・結び目と輪。
+   並ぶ時は 1 箱ずつはじける (screens.js が delay を入れる — 8 周目は
+   0.06 秒 × handGap の手置きの拍)。A07 3 周目: はじけて少し越して収まる
+   (mb-pop の 70%)・したに小さい陰。
+   8 周目 (回 106): 傾きの値は screens.js の boxTilt (黄金比の列・1 箱ずつ)
+   を inline の --tilt で入れる — 前は nth-child(3n+k) の 3 種が 3 箱ごとに
+   繰り返す脚本だった (1・4・7 箱目が同じ傾き)。下の基本式の --tilt: 0deg
+   は fallback のまま (mb-pop は var(--tilt) を使い続ける)。 */
+.mini-box {
+  position: relative; width: 54px; height: 40px;
+  background: #c4762a; border: 2px solid #8a5220; border-radius: 6px;
+  animation: mb-pop 0.3s ease-out backwards;
+  box-shadow: 0 3px 0 rgba(90, 60, 30, 0.22);
+  --tilt: 0deg;
+  transform: rotate(var(--tilt));
+}
+@keyframes mb-pop {
+  0% { transform: rotate(var(--tilt)) scale(0.5); opacity: 0; }
+  70% { transform: rotate(var(--tilt)) scale(1.12); opacity: 1; }
+  100% { transform: rotate(var(--tilt)) scale(1); opacity: 1; }
+}
+/* リボンの帯は 3 色 (クリーム・レモン・うすい桃)。8 周目: 並べる順は
+   screens.js の boxRibbon (黄金比の列 — 前の i % 3 の 3 箱ごとの繰り返しで
+   なく、隣り合う箱は同じ色にならない)。結び目と輪は其のまま (こげ茶)。 */
+.mini-box.v1::after { background: #f6cc3c; }
+.mini-box.v2::after { background: #f2b8c6; }
+.mini-box::before { /* ふた (ふちの光つき) */
+  content: ''; position: absolute; left: -3px; right: -3px; top: -10px; height: 11px;
+  background: #8a5220; border-radius: 4px;
+  box-shadow: inset 0 2px 0 rgba(255, 236, 200, 0.35);
+}
+/* リボンの帯 (9 周目: 幅は 1 箱ずつ — screens.js の boxBand が var(--bandw)
+   を inline で入れる。fallback 8 px は其のまま — 検査の端其のまま)。 */
+.mini-box::after { /* リボンの帯 */
+  content: ''; position: absolute; left: 50%; top: -10px; bottom: -2px;
+  width: var(--bandw, 8px); margin-left: calc(var(--bandw, 8px) / -2);
+  background: #e9d7b4;
+}
+/* 結び目と輪 2 つ (screens.js が <i class="mb-knot"> を入れる)。 */
+.mb-knot {
+  position: absolute; left: 50%; top: -10px; width: 14px; height: 14px;
+  margin: -7px 0 0 -7px; border-radius: 50%; background: #8a5220;
+}
+.mb-knot::before, .mb-knot::after {
+  content: ''; position: absolute; top: 1px; width: 16px; height: 10px;
+  border-radius: 50%; background: #b05f1d;
+}
+/* 9 周目: 輪の角度は 1 箱ずつ很小的に違う (手で作った箱の絵 —
+   screens.js の boxKnot が var(--knot-l/--knot-r) を inline で入れる)。
+   fallback (-28/28 度) は前の値其のまま。 */
+.mb-knot::before { left: -13px; transform: rotate(var(--knot-l, -28deg)); }
+.mb-knot::after { left: 3px; transform: rotate(var(--knot-r, 28deg)); }
+.over-extra { font-size: 20px; color: #6b3f2a; font-weight: bold; align-self: center; }
+.over-empty { font-size: 20px; color: #8a6a4a; align-self: center; }
+.over-row {
+  display: flex; justify-content: space-between; align-items: baseline;
+  font-size: 24px; color: #4a2c1a;
+  border-bottom: 2px solid #cbb894; padding-bottom: 6px;
+}
+.over-label { color: #6b3f2a; }
+.over-num { font-size: 32px; font-weight: bold; color: #4a2c1a; }
+/* てんは一番大きい字 (A07 2 周目)。新記録の札はてんの右に。 */
+#over-score { font-size: 40px; }
+.over-right { display: flex; align-items: baseline; gap: 12px; }
+.over-badge {
+  font-size: 20px; font-weight: bold; color: #4a2c1a;
+  background: #f6cc3c; border: 2px solid #8a5220; border-radius: 10px;
+  padding: 2px 12px;
+  /* A07 4 周目: 新記録の札は「貼られる」絵 — はじけて少し越して収まる。
+     hidden が外れるたび再生される (1 回)。 */
+  animation: badge-pop 0.35s ease-out;
+}
+@keyframes badge-pop {
+  0% { transform: scale(0.4); opacity: 0; }
+  70% { transform: scale(1.15); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+#retry-btn {
+  margin-top: 26px;
+  font-size: 24px; font-family: inherit;
+  color: #fff6e8; background: #c4762a;
+  border: none; border-radius: 14px;
+  padding: 14px 40px; cursor: pointer;
+  pointer-events: auto;
+}
+#retry-btn:hover { background: #a9631d; }

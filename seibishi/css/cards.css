@@ -1,0 +1,174 @@
+/* 3 択の荷札 (A09)。厚紙: ひもの穴・角の欠け・手書き風の線。
+   選んでいる札は大きくなる。後ろの遊びの画面は暗くしない (ART「明るさ」)。
+   A09 2 周目: ひもは穴を通って結ぶ・札ごとに紙の色と欠けを変える・
+   選んでいる札は橙のふち + 金色の光 + 「これ!」の stamp + 段の目印。
+   A09 4 周目: 穴に金具の輪・紙のしみとふちの影・名前の手書きの下線・
+   選んでいない札を少し暗くして選んでいる札を遠目にも読ませる。
+   A09 5 周目: ひもを札の上 (z-index) に出して結びを穴の真ん中へ・
+   ひもが上の説明文と重ならない様に #cards を下へ。 */
+#cards {
+  display: flex; gap: 26px; flex-wrap: wrap;
+  justify-content: center; align-items: flex-start;
+  /* A09 5 周目: ひもの輪が札の上へ立つ (約 29px)。上の説明文と重ならない様に。 */
+  margin-top: 34px;
+}
+.tag {
+  position: relative; pointer-events: auto; cursor: pointer;
+  width: 208px;
+  transition: transform 0.12s ease-out, filter 0.12s ease-out;
+  /* 選んでいない札は少し暗く・彩度を少し落として、選んでいる札を遠目にも分ける。 */
+  filter: drop-shadow(0 5px 0 rgba(74, 47, 8, 0.45)) brightness(0.93) saturate(0.94);
+  text-shadow: none; color: #26221c;
+}
+/* 手作業で貼ったような傾き */
+.tag:nth-child(1) { transform: rotate(-1.4deg); }
+.tag:nth-child(2) { transform: rotate(0.9deg); }
+.tag:nth-child(3) { transform: rotate(-0.7deg); }
+/* 選んでいる札 (または触れている札) は大きく。橙のふちと金色の光で選ぶ所をはっきり。 */
+.tag.sel, .tag:hover {
+  transform: scale(1.14) translateY(-10px) rotate(0deg);
+  z-index: 2;
+  filter: drop-shadow(0 6px 0 rgba(74, 47, 8, 0.45))
+    brightness(1.05) saturate(1.05)
+    drop-shadow(0 0 12px rgba(255, 194, 26, 0.85));
+}
+.tag.sel .tag-body { border-color: #c84a00; }
+.tag.sel .tag-icon { transform: scale(1.07); }
+/* ひも: 結び (svg の cy=56) を穴の真ん中 (札の上から 19px) へ。輪が上へ立つ。
+   A09 5 周目: z-index 2 で紙の上にのせ、結びとすそが紙の上で読める様に。
+   ゆれの中心は結び (transform-origin は svg の 87.5%)。 */
+.tag-rope {
+  position: absolute; top: -37px; left: 50%;
+  transform: translateX(-50%);
+  width: 120px; height: 64px; overflow: visible;
+  z-index: 2;
+  transform-origin: 50% 87.5%;
+  animation: ropesway 0.8s ease-out;
+}
+/* 札が出た時、ひもの穴からぶらさがってゆれがおさまる (一度きり。明滅ではない)。 */
+@keyframes ropesway {
+  0% { transform: translateX(-50%) rotate(-3deg); }
+  30% { transform: translateX(-50%) rotate(2deg); }
+  55% { transform: translateX(-50%) rotate(-1.2deg); }
+  78% { transform: translateX(-50%) rotate(0.6deg); }
+  100% { transform: translateX(-50%) rotate(0deg); }
+}
+.tag-body {
+  position: relative;
+  background:
+    /* ふちの影 (紙のまがりとしみ)。真ん中はそのままなので明るさは変わらない。 */
+    radial-gradient(115% 95% at 50% 42%, rgba(0, 0, 0, 0) 62%, rgba(107, 90, 58, 0.16) 100%),
+    repeating-linear-gradient(0deg, rgba(107, 90, 58, 0.07) 0 2px, rgba(0, 0, 0, 0) 2px 6px),
+    #e9dfc8;
+  border: 3px solid #6b5a3a;
+  box-shadow: inset 0 -8px 10px rgba(107, 90, 58, 0.12);
+  padding: 4px 12px 14px;
+  text-align: center;
+  /* 角の欠け: 右上と左下を切り落とす */
+  clip-path: polygon(0 10px, 10px 0, calc(100% - 20px) 0, 100% 14px,
+    100% calc(100% - 8px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 14px));
+  transform-origin: 50% 16px;
+  animation: sway 0.8s ease-out;
+}
+/* 紙の繊維 (縦)。厚紙のぶつぶつを増やす。 */
+.tag-body::before {
+  content: ""; position: absolute; inset: 0;
+  background: repeating-linear-gradient(90deg, rgba(107, 90, 58, 0.05) 0 1px, rgba(0, 0, 0, 0) 1px 5px);
+  pointer-events: none;
+}
+/* 札ごとに紙の色と欠ちがち方を変える (手作業の感じ)。 */
+/* 札ごとに紙の色・欠け方・しみの位置を変える (手作業の感じ)。 */
+.tag:nth-child(1) .tag-body {
+  background:
+    radial-gradient(circle at 24% 30%, rgba(138, 106, 58, 0.10) 0 6px, rgba(0, 0, 0, 0) 7px),
+    radial-gradient(circle at 79% 64%, rgba(138, 106, 58, 0.08) 0 4px, rgba(0, 0, 0, 0) 5px),
+    repeating-linear-gradient(0deg, rgba(107, 90, 58, 0.07) 0 2px, rgba(0, 0, 0, 0) 2px 6px),
+    #e9dfc8;
+}
+.tag:nth-child(2) .tag-body {
+  background:
+    radial-gradient(circle at 70% 26%, rgba(138, 106, 58, 0.09) 0 5px, rgba(0, 0, 0, 0) 6px),
+    radial-gradient(circle at 30% 74%, rgba(138, 106, 58, 0.07) 0 7px, rgba(0, 0, 0, 0) 8px),
+    repeating-linear-gradient(0deg, rgba(107, 90, 58, 0.08) 0 2px, rgba(0, 0, 0, 0) 2px 6px),
+    #e3d8bd;
+  clip-path: polygon(0 12px, 14px 0, calc(100% - 16px) 0, 100% 12px,
+    100% calc(100% - 12px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px));
+}
+.tag:nth-child(3) .tag-body {
+  background:
+    radial-gradient(circle at 40% 60%, rgba(138, 106, 58, 0.08) 0 4px, rgba(0, 0, 0, 0) 5px),
+    radial-gradient(circle at 82% 34%, rgba(138, 106, 58, 0.09) 0 6px, rgba(0, 0, 0, 0) 7px),
+    repeating-linear-gradient(0deg, rgba(107, 90, 58, 0.06) 0 2px, rgba(0, 0, 0, 0) 2px 6px),
+    #ece3cd;
+  clip-path: polygon(0 8px, 8px 0, calc(100% - 24px) 0, 100% 16px,
+    100% calc(100% - 6px), calc(100% - 14px) 100%, 14px 100%, 0 calc(100% - 16px));
+}
+/* 札が出た時のゆれ (穴からぶら下がって おさまる)。 */
+@keyframes sway {
+  0% { transform: rotate(-2.4deg); }
+  30% { transform: rotate(1.7deg); }
+  55% { transform: rotate(-1deg); }
+  78% { transform: rotate(0.5deg); }
+  100% { transform: rotate(0deg); }
+}
+/* 手書き風の内側の線 (ペンを重ねたようなうすい二重)。 */
+.tag-body::after {
+  content: ""; position: absolute; inset: 5px;
+  border: 2px solid rgba(107, 90, 58, 0.5);
+  border-radius: 10px 16px 12px 18px;
+  box-shadow: inset 0 0 0 1px rgba(107, 90, 58, 0.18);
+  pointer-events: none;
+}
+/* ひもの穴 (金具の輪がはまったくぼみ)。外側の麻の輪でひもが座る所を見せる。 */
+.tag-hole {
+  width: 14px; height: 14px; margin: 2px auto 0;
+  border-radius: 50%;
+  border: 3px solid #6b5a3a;
+  background: #8f815f;
+  box-shadow: inset 0 2px 3px rgba(38, 34, 28, 0.55),
+    0 0 0 3px rgba(176, 138, 74, 0.55);
+}
+.tag-icon { display: block; margin: 2px auto 0; transition: transform 0.12s ease-out; }
+.tag-name { font-size: 22px; font-weight: 800; margin-top: 2px; }
+/* 名前の手書き風の下線 (少し湾した一筆)。 */
+.tag-rule {
+  width: 62%; height: 5px; margin: 1px auto 0;
+  border-bottom: 2px solid rgba(74, 47, 8, 0.4);
+  border-radius: 50%;
+  transform: rotate(-0.8deg);
+}
+.tag-new {
+  display: inline-block; margin-left: 6px; padding: 0 8px;
+  font-size: 18px; font-weight: 800; color: #fff;
+  background: #c84a00; border: 2px solid #26221c; border-radius: 8px;
+  vertical-align: 3px;
+}
+/* 段の目印: 5 つの四角。今の段まで金色、次は橙のふち (A09 2 周目)。 */
+.tag-pips { display: flex; justify-content: center; gap: 5px; margin-top: 5px; }
+.pip {
+  width: 13px; height: 13px;
+  border: 2px solid #6b5a3a; border-radius: 3px; background: #d8cdab;
+}
+.pip.on { background: #ffc21a; border-color: #4a2f08; }
+.pip.next { border-color: #c84a00; background: #fff8e8; box-shadow: 0 0 0 2px rgba(200, 74, 0, 0.3); }
+.tag-lv { font-size: 18px; font-weight: 700; margin-top: 4px; color: #4a3a1a; }
+.tag-what { font-size: 18px; font-weight: 600; margin-top: 4px; }
+/* 選んでいる札に出す丸 stamp (A09 2 周目)。 */
+.tag-stamp {
+  display: none; position: absolute; top: 44px; right: -16px; z-index: 3;
+  width: 56px; height: 56px; line-height: 50px; text-align: center;
+  font-size: 19px; font-weight: 900; color: #c84a00;
+  border: 3px solid #c84a00; border-radius: 50%;
+  background: rgba(246, 242, 232, 0.92);
+  box-shadow: 0 0 0 2px rgba(200, 74, 0, 0.25);
+  transform: rotate(14deg);
+  pointer-events: none;
+}
+.tag.sel .tag-stamp { display: block; }
+/* 札ごとの番号 (1・2・3 のキーと対応)。 */
+.tag-num {
+  position: absolute; top: 9px; left: 12px; z-index: 2;
+  font-size: 19px; font-weight: 800; color: #6b5a3a;
+  transform: rotate(-8deg);
+  pointer-events: none;
+}

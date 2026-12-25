@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>風車谷ドリフト杯</title>
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">
+{ "imports": {
+    "three": "./vendor/three/three.module.js",
+    "three/addons/": "./vendor/three/addons/"
+} }
+</script>
+</head>
+<body>
+<div id="app">
+  <canvas id="scene"></canvas>
+
+  <div id="hud" class="hidden">
+    <div class="hud-top-left">
+      <div id="hud-lap" class="hud-lap">周 1/3</div>
+      <div id="hud-position" class="hud-position"><span class="pos-num">1</span><span class="pos-suffix">位</span></div>
+      <div id="hud-time" class="hud-time">0:00.0</div>
+    </div>
+    <div class="hud-top-right">
+      <div class="speed-gauge">
+        <div id="hud-speed" class="speed-kmh">0 km/h</div>
+        <div class="speed-bar"><div id="speed-fill" class="speed-fill"></div></div>
+      </div>
+    </div>
+    <div id="final-lap-banner" class="hidden">最後の周!</div>
+    <div class="hud-bottom-left">
+      <canvas id="minimap" width="150" height="150"></canvas>
+    </div>
+    <div class="hud-bottom-right">
+      <div class="hud-item-label">道具</div>
+      <div id="item-frame" class="item-frame"><canvas id="hud-item-icon" width="64" height="64"></canvas></div>
+      <div id="hud-item" class="hud-item">—</div>
+    </div>
+  </div>
+
+  <div id="title" class="overlay">
+    <div class="title-card">
+      <h1>風車谷ドリフト杯</h1>
+      <p class="subtitle">昼の風車谷・果樹園のコースを 3 周する</p>
+      <div class="course-select">コース 1: 果樹園の丘</div>
+      <p class="hint">Enter かクリックで始まる</p>
+      <p class="controls">W/↑ アクセル・S/↓ ブレーキ・A D/← → 曲がる</p>
+    </div>
+  </div>
+
+  <div id="countdown" class="overlay hidden">
+    <div id="countdown-num">3</div>
+  </div>
+
+  <div id="result" class="overlay hidden">
+    <div class="result-card">
+      <h2>ゴール!</h2>
+      <ol id="result-list"></ol>
+      <p class="hint">Enter かクリックでもう一度</p>
+    </div>
+  </div>
+</div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

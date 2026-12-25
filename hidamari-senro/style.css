@@ -1,0 +1,217 @@
+/* ひだまり線路 - 見た目は ART.md に従う: 晴れた昼、木のテーブル、紙と木の小物。
+   黒・濃紺にしない。光らせない。丸い字は HTML で盤のまわりに置く。 */
+
+:root {
+  --wood: #b98a5a;
+  --wood-dark: #9a6f45;
+  --cream: #fff6e8;
+  --ink: #5b4632;
+  --grass: #8fc45f;
+  --accent: #f2a93b;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--wood);
+  font-family: "Hiragino Maru Gothic ProN", "Yu Gothic UI", "YuGothic", "Meiryo",
+    "Noto Sans JP", sans-serif;
+  color: var(--ink);
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: none;
+}
+
+#scene {
+  position: fixed;
+  inset: 0;
+  display: block;
+}
+
+.hidden { display: none !important; }
+
+/* 遊ぶ画面の帯 (盤の上には重ねない)。盤のまわりに小さめに。狭い画面では折り返す
+   (折り返したぶんは boardGeom() が実測して盤をずらす)。 */
+#hud {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 8px 12px;
+  pointer-events: none;
+}
+#hud-left, #hud-right {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  pointer-events: auto;
+}
+.chip {
+  background: var(--cream);
+  border: 2px solid #e0c9a6;
+  border-radius: 999px;
+  padding: 4px 11px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  box-shadow: 0 2px 0 #d9b98c;
+  white-space: nowrap;
+}
+/* 全部の色をつないだのに空マスが残る時: 「あと ○ マス」を目立たせる (回 24) */
+.chip.stay {
+  border-color: #f7951d;
+  color: #8a4b00;
+  box-shadow: 0 2px 0 #e0a35c;
+}
+button {
+  font-family: inherit;
+  border: none;
+  cursor: pointer;
+  border-radius: 999px;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--cream);
+  border: 2px solid #e0c9a6;
+  box-shadow: 0 3px 0 #d9b98c;
+  padding: 6px 12px;
+  font-size: 13px;
+  transition: transform 0.05s ease;
+}
+/* 狭い画面では 字と数を更にもう少し小さく (盤のまわりに収める) */
+@media (max-width: 760px) {
+  .chip { font-size: 11px; padding: 3px 8px; }
+  button { font-size: 11px; padding: 5px 9px; }
+}
+@media (max-width: 430px) {
+  #hud { padding: 6px 8px; gap: 4px 8px; }
+  #hud-left, #hud-right { gap: 4px; }
+  .chip { font-size: 10px; padding: 2px 7px; border-width: 1px; }
+  button { font-size: 10px; padding: 4px 7px; border-width: 1px; }
+}
+button:active { transform: translateY(2px); box-shadow: 0 1px 0 #d9b98c; }
+/* 山が空の もどす/やめ取り は 薄くして 押せない (I09 2 周目) */
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+  box-shadow: none;
+}
+button:disabled:active { transform: none; box-shadow: none; }
+button.big {
+  font-size: 20px;
+  padding: 14px 30px;
+  background: var(--accent);
+  border-color: #d98f2b;
+  box-shadow: 0 4px 0 #c77f22;
+  color: #4a3413;
+}
+button.big:active { box-shadow: 0 1px 0 #c77f22; }
+
+/* スクリーン (タイトル・一覧・クリア) */
+.screen {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.card {
+  background: var(--cream);
+  border: 3px solid #e0c9a6;
+  border-radius: 24px;
+  box-shadow: 0 10px 0 rgba(120, 84, 50, 0.35), 0 18px 40px rgba(90, 60, 30, 0.35);
+  padding: 34px 40px;
+  text-align: center;
+  max-width: 92vw;
+  max-height: 92vh;
+  overflow: auto;
+}
+.title-card h1 {
+  margin: 0 0 14px;
+  font-size: 52px;
+  letter-spacing: 2px;
+  color: #d9772b;
+  text-shadow: 0 3px 0 #f3d9b8;
+}
+.title-card .howto {
+  margin: 0 0 26px;
+  font-size: 17px;
+  line-height: 1.7;
+  color: #6b543c;
+}
+.select-card h2, .clear-card h2 {
+  margin: 0 0 20px;
+  font-size: 30px;
+  color: #d9772b;
+}
+/* 進み具合のまとめ (クリア 何面 ・ 星の合計)。h2 の下、グリッドの上。 */
+#select-progress {
+  margin: -10px 0 16px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #8a7358;
+}
+.hint { margin: 18px 0 0; font-size: 14px; color: #8a7358; }
+
+/* 面の一覧のグリッド */
+#level-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 12px;
+  max-width: 640px;
+  margin: 0 auto;
+}
+.level-cell {
+  background: #fdf3e3;
+  border: 2px solid #e0c9a6;
+  border-radius: 16px;
+  padding: 12px 8px;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #d9b98c;
+  transition: transform 0.06s ease;
+}
+.level-cell:hover { transform: translateY(-2px); }
+.level-cell:active { transform: translateY(2px); box-shadow: 0 1px 0 #d9b98c; }
+.level-cell .num { font-size: 22px; font-weight: 800; color: #5b4632; }
+.level-cell .size { font-size: 12px; color: #8a7358; margin-top: 2px; }
+.level-cell .stars { font-size: 15px; margin-top: 6px; letter-spacing: 1px; }
+.level-cell .todo { font-size: 11px; color: #b0977a; margin-top: 4px; }
+.level-cell.cleared { background: #eef7dd; border-color: #bcd79a; }
+/* Enter で始める面 (まだクリアしていない一番前の面) */
+.level-cell.next { border-color: var(--accent); box-shadow: 0 3px 0 #d98f2b; background: #fdf0d8; }
+.level-cell .next-tag {
+  display: inline-block; margin-top: 6px; padding: 1px 10px;
+  font-size: 11px; font-weight: 800; color: #4a3413;
+  background: var(--accent); border-radius: 999px;
+}
+
+/* クリア画面 */
+.clear-card { min-width: 320px; }
+#clear-stars { font-size: 46px; letter-spacing: 6px; margin: 8px 0; }
+#clear-stars .star { display: inline-block; }
+#clear-stars .on { color: #f2a93b; text-shadow: 0 2px 0 #d98f2b; }
+#clear-stars .off { color: #e0d3bd; }
+/* 星は 1 つずつ「ぽん」と出す (pending → pop は main.js の revealStars が付ける) */
+#clear-stars .pending { opacity: 0; transform: scale(0.2); }
+#clear-stars .pop { animation: star-pop 0.35s ease-out; }
+@keyframes star-pop {
+  0% { opacity: 0; transform: scale(0.2); }
+  60% { opacity: 1; transform: scale(1.35); }
+  100% { opacity: 1; transform: scale(1); }
+}
+#clear-moves { margin: 6px 0 4px; font-size: 16px; color: #6b543c; }
+/* 記録 comparison と 星のしきり (I08 2 周目) */
+#clear-record { margin: 2px 0 0; font-size: 14px; font-weight: 700; color: #8a6d4b; }
+#clear-goal { margin: 2px 0 22px; font-size: 12px; color: #a58c6b; }
+/* 遊ぶ帯の「ほしい ★」(今クリアしたら もらえる星・I08 2 周目) */
+#hud-stars { color: #b07a1e; }

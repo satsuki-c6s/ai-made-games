@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>整備士ひとり、ロボ三千</title>
+<link rel="stylesheet" href="./css/cards.css">
+<link rel="stylesheet" href="./css/screens.css">
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; background: #9fc9e6; }
+  /* A10 2 周目: ルートの字の大きさを画面に合わせる。HUD は全部 rem なので
+     1280×720 と 1920×1080 で同じ割合で大きく・小さくなり、重なり方が変わらない。 */
+  html { font-size: clamp(14px, 2.05vmin, 22px); }
+  #game { display: block; width: 100vw; height: 100vh; touch-action: none; }
+  .hidden { display: none !important; }
+
+  /* 字は 18px より大きく、ふちを付ける */
+  #hud, .screen {
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
+    user-select: none;
+  }
+  /* 遊ぶ画面の字: 白い字に濃いふち (ART「明るい物は濃いふち」)。
+     ふちの太さも rem なので、大きい画面でも同じ太さで読める。 */
+  #hud {
+    position: fixed; inset: 0; pointer-events: none;
+    color: #ffffff;
+    /* A10 3 周目: ふちを 0.14 → 0.16rem に太くし、柔らかな影を足した。
+       明るい床 (160〜190) と大群の上でも字が浮く (ART「白い字は濃いふち」)。 */
+    text-shadow:
+      -0.16rem -0.16rem 0 #26221c, 0.16rem -0.16rem 0 #26221c, -0.16rem 0.16rem 0 #26221c, 0.16rem 0.16rem 0 #26221c,
+      0 -0.16rem 0 #26221c, 0 0.16rem 0 #26221c, -0.16rem 0 0 #26221c, 0.16rem 0 0 #26221c,
+      0 0.18rem 0.3rem rgba(24, 20, 14, 0.5);
+  }
+  .screen { color: #26221c; text-shadow: 0 0 4px #fff, 0 0 4px #fff, 0 1px 0 #fff; }
+  #hud-time {
+    position: absolute; top: 0.68rem; left: 50%; transform: translateX(-50%);
+    font-size: 2.3rem; font-weight: 800; font-variant-numeric: tabular-nums;
+  }
+  /* A10 3 周目: 残り 60 秒を切ったら金色 (濃いふち付きのまま)。一眼で「残り少ない」。 */
+  #hud-time.low { color: #ffc21a; }
+  /* A10 4 周目: 時間の下の残り時間の細い棒。金色がしぼみ、60 秒を切ったら熱い橙。
+     「最後の大物!」の間は隠す (大物には自分の棒がある)。 */
+  #hud-timebar {
+    position: absolute; top: 3.52rem; left: 50%; transform: translateX(-50%);
+    width: min(14rem, 36vw); height: 0.55rem; box-sizing: border-box;
+    background: #3b434e; border: 0.12rem solid #26221c; border-radius: 0.27rem;
+    overflow: hidden;
+  }
+  #hud-timebar-fill { height: 100%; width: 100%; background: #ffc21a; }
+  #hud-timebar-fill.low { background: #e04a10; }
+  /* A10 5 周目: 細い棒の 20% の所に濃いふきの目盛 (残り 60 秒の所)。金色の芯が
+     ここまでしぼんで熱い橙になる為、「あとどれだけか」が一眼で読める。 */
+  #hud-timebar-tick {
+    position: absolute; top: 0; left: 20%; width: 0.14rem; height: 100%;
+    background: #26221c; opacity: 0.9;
+  }
+  #hud-right {
+    position: absolute; top: 0.95rem; right: 1.08rem; font-size: 1.5rem; font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  #hud-kills { display: inline-block; }
+  /* 倒した数は増えるたびに少しはずむ (A10)。金色に光ってから戻る。
+     A10 3 周目: 一度 1.6 倍まで広げて 0.94 まで縮む overshoot と、
+     金色の glow (filter はふちの text-shadow を消さない)。 */
+  #hud-kills.pop { animation: pop 0.28s ease-out; }
+  /* A10 4 周目: はずみに少し上へ跳ねる動作を足した (规模ではなく位置でも読む)。 */
+  @keyframes pop {
+    0% { transform: scale(1); color: #ffffff; filter: none; }
+    40% { transform: scale(1.55) translateY(-0.18rem); color: #ffc21a; filter: drop-shadow(0 0 0.45rem rgba(255, 194, 26, 0.95)); }
+    70% { transform: scale(0.94) translateY(0); filter: none; }
+    100% { transform: scale(1); color: #ffffff; filter: none; }
+  }
+  #hud-sound { position: absolute; top: 1.08rem; left: 1.08rem; font-size: 1.3rem; font-weight: 600; }
+  /* 持っている工具の絵と段 (RULES 9「左」)。縦に並べる。絵は canvas (cards.js)。 */
+  #hud-tools { position: absolute; top: 3.1rem; left: 0.95rem; display: flex; flex-direction: column; gap: 0.4rem; }
+  /* A10 5 周目: 行のbehに暗いうすめんの板を 1 枚。明るい床でも大群 (暗い敵) の上でも
+     名前と段が読める (字のふちと同じ濃い色の系)。板は rem なので両解像度で同じ割合。 */
+  .tool-row {
+    display: flex; align-items: center; gap: 0.4rem;
+    padding: 0.22rem 0.55rem 0.22rem 0.26rem;
+    background: rgba(30, 26, 20, 0.5);
+    border: 0.12rem solid rgba(38, 34, 28, 0.9);
+    border-radius: 0.55rem;
+  }
+  /* A10 2 周目: 段が上がった行 (と新しい工具の行) は一度はずむ。 */
+  .tool-row.bump { animation: toolbump 0.4s ease-out; }
+  @keyframes toolbump {
+    0% { transform: scale(1); }
+    35% { transform: scale(1.22); }
+    100% { transform: scale(1); }
+  }
+  /* A10 4 周目: 絵を少し大きくし、右に名前と段の目印 (5 つの四角) を足した。
+     名前は 1.3rem (720p でも 19px 以上)。目印は荷札の pip と同じ言葉。 */
+  /* A10 5 周目: 絵を一段大きく (canvas も 160×123 にして blur を防ぐ)。 */
+  .tool-ico { width: 4.8rem; height: 3.69rem; }
+  .tool-col { display: flex; flex-direction: column; gap: 0.1rem; }
+  .tool-name { font-size: 1.3rem; font-weight: 700; }
+  .tool-lvrow { display: flex; align-items: center; gap: 0.3rem; }
+  .tool-lv { font-size: 1.4rem; font-weight: 800; }
+  .tool-pips { display: flex; gap: 0.16rem; }
+  /* A10 5 周目: 目印を一段大きく (720p で 9px)。ふちは細くして芯を残す。 */
+  .tpip {
+    width: 0.62rem; height: 0.62rem; box-sizing: border-box;
+    border: 0.1rem solid #26221c; border-radius: 0.12rem; background: #d8cdab;
+  }
+  .tpip.on { background: #ffc21a; }
+  #hud-hp { position: absolute; left: 1.08rem; bottom: 3.66rem; width: 14.9rem; }
+  #hud-hp-text { font-size: 1.3rem; font-weight: 700; margin-bottom: 0.14rem; }
+  .bar { position: relative; height: 1.22rem; background: #3b434e; border: 0.2rem solid #26221c; border-radius: 0.61rem; overflow: hidden; }
+  /* A10 3 周目: 体力の棒にも大物と同じ「失った分」の chip と 25% の目盛。
+     当たった瞬間は棒が一度光る (bosshits)。 */
+  #hud-hp-chip { position: absolute; top: 0; left: 0; height: 100%; width: 100%; background: #e8dcc0; }
+  #hud-hp-fill { position: absolute; top: 0; left: 0; height: 100%; width: 100%; background: #2f9e6b; }
+  #hud-hp-fill.hit { animation: bosshits 0.12s ease-out; }
+  #hud-hp-ticks {
+    position: absolute; inset: 0;
+    background-image: linear-gradient(90deg, rgba(38,34,28,0) 0 86%, rgba(38,34,28,.45) 86% 100%);
+    background-size: 25% 100%;
+  }
+  /* A10 2 周目: 体力が少なくなった時だけ琥珀色 (一眼で読める)。 */
+  #hud-hp-fill.low { background: #d9821e; }
+  #hud-level { position: absolute; left: 50%; transform: translateX(-50%); bottom: 3.4rem; font-size: 1.5rem; font-weight: 800; white-space: nowrap; }
+  /* A10 3 周目: レベルの右に「ねじ exp / need」。ボルトの棒の数字版。 */
+  #hud-exp-num { font-size: 1.3rem; font-weight: 700; margin-left: 0.55rem; font-variant-numeric: tabular-nums; }
+  /* レベルの棒は長いボルトの形 (ART)。ねじ山が 1 本ずつ締まる様に色づく。 */
+  #hud-exp { position: absolute; left: 50%; transform: translateX(-50%); bottom: 1.08rem; width: min(38rem, 80vw); display: flex; align-items: center; }
+  #bolt-head {
+    width: 2rem; height: 2rem; flex: none; margin-right: -0.2rem; z-index: 1;
+    background: linear-gradient(180deg, #9aa1a9, #5b636d 55%, #454d58);
+    clip-path: polygon(25% 2%, 75% 2%, 100% 50%, 75% 98%, 25% 98%, 0% 50%);
+    /* A08 6 周目: ねじ山が締まるごとに頭の六角も溜まった分だけ回る (しめる進み)。 */
+    transform: rotate(var(--turn, 0deg));
+  }
+  #bolt-shaft {
+    flex: 1; height: 1.5rem; box-sizing: border-box;
+    background: #3b434e; border: 0.2rem solid #26221c; border-radius: 0.34rem;
+    display: flex; gap: 0.14rem; padding: 0.14rem 0.2rem;
+  }
+  .thread { flex: 1; border-radius: 0.14rem; background: repeating-linear-gradient(115deg, #59626e 0 4px, #454d58 4px 8px); }
+  .thread.on { background: repeating-linear-gradient(115deg, #ffc21a 0 4px, #d99e00 4px 8px); box-shadow: inset 0 0 0 1px #4a2f08; }
+  .thread.tight { animation: tighten 0.28s ease-out; }
+  @keyframes tighten {
+    0% { transform: scaleY(1.9); filter: brightness(2.1); }
+    100% { transform: scaleY(1); filter: brightness(1); }
+  }
+  /* A08 2 周目: ねじ山が 1 本ずつ締まる様に、頭の六角も回す。 */
+  #bolt-head.turn { animation: turn 0.28s ease-out; }
+  @keyframes turn {
+    0% { transform: rotate(calc(var(--turn, 0deg) - 40deg)) scale(1.15); filter: brightness(1.6); }
+    100% { transform: rotate(var(--turn, 0deg)) scale(1); filter: brightness(1); }
+  }
+  /* A08 6 周目: ねじ山が 1 本締まるごとに轴が左を起点に少し伸びて戻る (締まる進み)。 */
+  #bolt-shaft.stretch { animation: shaftstretch 0.24s ease-out; transform-origin: 0% 50%; }
+  @keyframes shaftstretch {
+    0% { transform: scaleX(1.06); filter: brightness(1.35); }
+    100% { transform: scaleX(1); filter: brightness(1); }
+  }
+  /* レベルが上がると棒全体が一度しめる (A08 2 周目)。 */
+  #hud-exp.levelup #bolt-shaft { animation: shaftpulse 0.4s ease-out; }
+  #hud-exp.levelup .thread.on { animation: flashall 0.4s ease-out; }
+  @keyframes shaftpulse {
+    0% { transform: scaleY(1.6); filter: brightness(1.5); }
+    100% { transform: scaleY(1); filter: brightness(1); }
+  }
+  @keyframes flashall {
+    0% { filter: brightness(2.4); }
+    100% { filter: brightness(1); }
+  }
+  /* 大物の体力の棒 (RULES 9)。上の真ん中、時間と時間の下の細い棒 (A10 4 周目) の下。 */
+  #hud-boss { position: absolute; top: 4.2rem; left: 50%; transform: translateX(-50%); width: min(28.5rem, 62vw); }
+  #hud-boss-name { font-size: 1.4rem; font-weight: 800; text-align: center; margin-bottom: 0.14rem; }
+  /* A11 2 周目: 体力の棒に「今失った分」のうすいchipと、 mechanical な目盛。
+     当たった瞬間は棒が一度光る。体力半分以下では熱い橙色になる。 */
+  #hud-boss-chip { position: absolute; top: 0; left: 0; height: 100%; width: 100%; background: #e8dcc0; }
+  #hud-boss-fill { position: absolute; top: 0; left: 0; height: 100%; width: 100%; background: #c02020; }
+  #hud-boss-fill.half { background: #e04a10; box-shadow: 0 0 0.55rem rgba(224,74,16,0.6); }
+  #hud-boss-fill.hit { animation: bosshits 0.12s ease-out; }
+  /* A11 4 周目: 体力半分の目印 (ここを切ると 3.5 秒ごとの合図になる)。 */
+  #hud-boss-half {
+    position: absolute; top: 0; left: 50%; width: 0.2rem; height: 100%;
+    margin-left: -0.1rem; background: #26221c; opacity: 0.85;
+  }
+  @keyframes bosshits {
+    0% { filter: brightness(2.2); }
+    100% { filter: brightness(1); }
+  }
+  /* A11 3 周目: 大物の体力が半分を下回った時、棒が一度だけ揺れる (一度きり)。 */
+  #hud-boss.rage .bar { animation: bossrage 0.45s ease-out; }
+  @keyframes bossrage {
+    0% { transform: scale(1.1); filter: brightness(1.9); }
+    100% { transform: scale(1); filter: brightness(1); }
+  }
+  #hud-boss-ticks {
+    position: absolute; inset: 0;
+    background-image: linear-gradient(90deg, rgba(38,34,28,0) 0 84%, rgba(38,34,28,.5) 84% 100%);
+    background-size: 10% 100%;
+  }
+  /* 大物が出る時の名前 (RULES 10)。 */
+  #hud-banner {
+    position: absolute; top: 24%; left: 50%; transform: translateX(-50%);
+    font-size: 2.85rem; font-weight: 800; white-space: nowrap;
+  }
+  /* A11 2 周目: 名前は大きく落ちてきて着地する (合図が一眼で読める)。 */
+  #hud-banner.slam { animation: slam 0.3s ease-out; }
+  @keyframes slam {
+    0% { transform: translateX(-50%) scale(2.1); opacity: 0; }
+    55% { transform: translateX(-50%) scale(0.95); opacity: 1; }
+    100% { transform: translateX(-50%) scale(1); opacity: 1; }
+  }
+  button {
+    pointer-events: auto; cursor: pointer;
+    font-family: inherit; font-size: 24px; font-weight: 800;
+    color: #26221c; background: #ffc21a;
+    border: 4px solid #26221c; border-radius: 12px;
+    padding: 12px 34px;
+    box-shadow: 0 5px 0 #4a2f08;
+    text-shadow: none;
+  }
+  button:active { transform: translateY(3px); box-shadow: 0 2px 0 #4a2f08; }
+</style>
+<script type="importmap">
+{ "imports": {
+    "three": "./vendor/three/three.module.js",
+    "three/addons/": "./vendor/three/addons/"
+} }
+</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="hud-time">5:00</div>
+  <div id="hud-timebar" class="hidden"><div id="hud-timebar-fill"></div><div id="hud-timebar-tick"></div></div>
+  <div id="hud-boss" class="hidden">
+    <div id="hud-boss-name">つかみクレーン</div>
+    <div class="bar"><div id="hud-boss-chip"></div><div id="hud-boss-fill"></div><div id="hud-boss-ticks"></div><div id="hud-boss-half"></div></div>
+  </div>
+  <div id="hud-banner" class="hidden"></div>
+  <div id="hud-right">倒した <span id="hud-kills">0</span> ・ 点 <span id="hud-score">0</span></div>
+  <div id="hud-sound">音: 入 (M)</div>
+  <div id="hud-tools"></div>
+  <div id="hud-hp">
+    <div id="hud-hp-text">100 / 100</div>
+    <div class="bar"><div id="hud-hp-chip"></div><div id="hud-hp-fill"></div><div id="hud-hp-ticks"></div></div>
+  </div>
+  <div id="hud-level"><span id="hud-level-text">Lv 1</span><span id="hud-exp-num"></span></div>
+  <div id="hud-exp">
+    <div id="bolt-head"></div>
+    <div id="bolt-shaft"></div>
+  </div>
+</div>
+
+<div id="screen-title" class="screen">
+  <div id="title-plate">
+    <div class="rivet r1"></div><div class="rivet r2"></div>
+    <div class="rivet r3"></div><div class="rivet r4"></div>
+    <h1>整備士ひとり、ロボ三千</h1>
+    <p>動くだけ。攻撃は自動。5 分生き残って最後の大物を倒せ。</p>
+  </div>
+  <button data-btn="start">はじめる (Enter)</button>
+</div>
+
+<div id="screen-choice" class="screen hidden">
+  <div id="choice-title">ねじが光った! 1 つ選べ (1・2・3 / ←→ と Enter / クリック)</div>
+  <div id="cards"></div>
+</div>
+
+<div id="screen-lose" class="screen hidden">
+  <div class="panel sheet">
+    <div class="rivet r1"></div><div class="rivet r2"></div>
+    <div class="rivet r3"></div><div class="rivet r4"></div>
+    <div id="lose-line" class="stamphead">ねじに踏まれて、あっけなく転んだ。</div>
+    <div id="lose-stats" class="stats"></div>
+    <p style="font-size:20px">もう一度?</p>
+    <button data-btn="retry">もう一度 (Enter)</button>
+    <div id="lose-stamp" class="stamp">またね!</div>
+  </div>
+</div>
+
+<div id="screen-win" class="screen hidden">
+  <div class="panel sheet">
+    <div class="rivet r1"></div><div class="rivet r2"></div>
+    <div class="rivet r3"></div><div class="rivet r4"></div>
+    <div class="stamphead" style="font-size:30px;font-weight:800">大かまどを倒した!</div>
+    <p style="font-size:20px">庭は静かになった。</p>
+    <div id="win-stats" class="stats"></div>
+    <button data-btn="retry">もう一度 (Enter)</button>
+    <div id="win-stamp" class="stamp">達成!</div>
+  </div>
+</div>
+
+<div id="screen-paused" class="screen hidden">
+  <div class="panel">
+    <div style="font-size:26px;font-weight:800">一時停止 (Esc で戻る)</div>
+    <button data-btn="resume">もどる</button>
+  </div>
+</div>
+
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,148 @@
+/* 始めと終わり (勝ち・負け) の画面の飾り (A12)。
+   5 周目で index.html の <style> から分けた (1 file 400 行の決まり・RULES 12)。
+   中身は従来どおり + 5 周目の作り込み (打ち出した題の字・面板の金釘と
+   しま線の帯・工具の絵のはずみ) を足してある。 */
+
+/* 終わり (勝ち・負け) の数 (A12)。数え上げながら見せる。 */
+.stats { font-size: 20px; font-weight: 700; line-height: 1.5; }
+.end-row {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 24px; font-size: 20px; font-weight: 700; line-height: 1.45;
+}
+.end-num {
+  font-size: 24px; font-weight: 800; min-width: 110px; text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+/* A12 2 周目: 数え上げが目標に着いた時、数字が一度橙色ではじむ (一度きり)。 */
+.end-num.land { animation: numland 0.35s ease-out; }
+@keyframes numland {
+  0% { transform: scale(1.35); color: #c84a00; }
+  100% { transform: scale(1); color: #26221c; }
+}
+.end-tool canvas { width: 38px; height: 29px; flex: none; }
+.end-tool .end-label { flex: 1; text-align: left; }
+/* A12 5 周目: 工具の行が着いた時、絵も一度はずむ (数字の land と同じ刻み)。
+   行が読める順に「絵 → 数字」の順で着地する様に。 */
+.end-tool.land canvas { animation: iconpop 0.35s ease-out; }
+@keyframes iconpop {
+  0% { transform: scale(1.35) rotate(-8deg); }
+  60% { transform: scale(0.95) rotate(2deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+.end-head {
+  font-size: 19px; font-weight: 800; margin-top: 8px; padding-top: 6px;
+  border-top: 2px dashed rgba(38,34,28,.45);
+}
+.end-tools { font-size: 18px; font-weight: 600; margin-top: 8px; }
+
+.screen {
+  position: fixed; inset: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 18px;
+}
+.panel {
+  position: relative;
+  background: rgba(228, 223, 211, 0.92);
+  border: 4px solid #26221c; border-radius: 14px;
+  padding: 18px 30px; text-align: center;
+  box-shadow: 0 6px 0 rgba(38, 34, 28, 0.35);
+  /* A15: 横いっぱいに伸びない様に幅を留める (後ろの庭を見せる)。 */
+  max-width: min(560px, 92vw);
+}
+/* A12 5 周目: 終わり面板を「作業場の日誌」にする。上のふちにしま線の帯と
+   四つの金釘 (題の鉄板と同じ言葉)。帯は金釘の内側に置く。 */
+.panel.sheet::before {
+  content: ""; position: absolute; left: 30px; right: 30px; top: 9px; height: 6px;
+  background: repeating-linear-gradient(45deg, #e8b820 0 10px, #26221c 10px 20px);
+  border-radius: 3px; opacity: .85;
+}
+#screen-win .panel.sheet, #screen-lose .panel.sheet { padding-top: 26px; }
+/* A12 5 周目: 見出しの字を打ち出した様に (うすい上の光・うすい下の影)。
+   一度きりの装い (明滅ではない)。 */
+.stamphead {
+  letter-spacing: 1px;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .8), 0 -1px 0 rgba(38, 34, 28, .3),
+    0 2px 3px rgba(38, 34, 28, .18);
+}
+/* A12 2 周目: 丸 stamp が数え上げのあと (1.5 秒) に面板の角に着地する。
+   選んでいる札の stamp と同じ橙。一度きりの animation (明滅ではない)。 */
+.stamp {
+  position: absolute; top: -16px; right: -14px;
+  padding: 10px 16px; font-size: 22px; font-weight: 900; color: #c84a00;
+  border: 3px solid #c84a00; border-radius: 50%;
+  background: rgba(255, 252, 244, 0.75);
+  box-shadow: inset 0 0 0 2px rgba(200, 74, 0, 0.35);
+  transform: rotate(14deg); opacity: 0; pointer-events: none;
+}
+.stamp.show { animation: stampin 0.4s ease-out 1.5s forwards; }
+@keyframes stampin {
+  0% { opacity: 0; transform: rotate(14deg) scale(2.2); }
+  60% { opacity: 1; transform: rotate(14deg) scale(0.92); }
+  100% { opacity: 1; transform: rotate(14deg) scale(1); }
+}
+
+/* 題は鉄板に打ち出した字 (ART「始めの画面の題」)。金床の鉄板: brushed の模様と
+   四つの金釘つき。字は打ち出したように浮いて見える。 */
+#title-plate {
+  position: relative;
+  /* A12 2 周目: 鉄板に金床のうつのあと (hammer dents) と brushed の模様。
+     A12 5 周目: 斜めのつやの帯と、 deeper な縁のべベルを足した。 */
+  background:
+    linear-gradient(115deg, transparent 40%, rgba(255,255,255,.16) 48%, transparent 56%),
+    radial-gradient(circle at 78% 72%, rgba(0,0,0,.10) 0 7px, transparent 8px),
+    radial-gradient(circle at 16% 80%, rgba(0,0,0,.08) 0 5px, transparent 6px),
+    radial-gradient(circle at 62% 20%, rgba(255,255,255,.20) 0 5px, transparent 6px),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.06) 0 3px, rgba(0,0,0,.05) 3px 6px),
+    radial-gradient(circle at 25% 15%, rgba(255,255,255,.25), transparent 45%),
+    linear-gradient(180deg, #cfc9bb, #a9a294);
+  border: 5px solid #26221c; border-radius: 10px;
+  padding: 26px 52px 34px;
+  box-shadow: inset 0 2px 0 #e8e2d4, inset 0 -4px 0 #6f695d,
+    inset 0 0 0 1px rgba(255,255,255,.14), 0 8px 0 rgba(38,34,28,.4);
+  color: #26221c;
+  /* A12 2 周目: 鉄板が一度「バーン」と落ちて着地する (一度きり。明滅ではない)。 */
+  animation: plateslam 0.5s ease-out;
+}
+@keyframes plateslam {
+  0% { transform: scale(1.12) rotate(-1.2deg); opacity: 0; }
+  60% { transform: scale(0.98) rotate(0.4deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+/* A12 2 周目: 鉄板の下のふちにしま線の帯 (ART「しま線」)。金釘の内側に置く。 */
+#title-plate::after {
+  content: ""; position: absolute; left: 34px; right: 34px; bottom: 10px; height: 7px;
+  background: repeating-linear-gradient(45deg, #e8b820 0 12px, #26221c 12px 24px);
+  border-radius: 3px; opacity: .9;
+}
+#title-plate h1 {
+  margin: 0; font-size: 46px; letter-spacing: 3px; font-weight: 900;
+  text-shadow: 0 2px 0 #57524a, 0 -1px 0 #f0ead9, 0 4px 5px rgba(38,34,28,.35);
+}
+/* A12 5 周目: 字を 1 文字ずつ (js/main.js が .tch に分ける)。打ち出した鉄の字:
+   上の光から下の暗い鋼への勾配 + 上にうすい光のふち・下に濃い影。
+   background-clip:text が無い環境では h1 の従来どおりの字色に落ちる。 */
+#title-plate h1 .tch { display: inline-block; }
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  #title-plate h1 .tch {
+    background: linear-gradient(180deg, #8b8577 0%, #55504a 42%, #26221c 76%, #403c35 100%);
+    -webkit-background-clip: text; background-clip: text;
+    color: transparent;
+    text-shadow: 0 1px 0 rgba(255,255,255,.3), 0 2px 0 rgba(38,34,28,.55),
+      0 4px 6px rgba(38,34,28,.35);
+  }
+}
+#title-plate p {
+  margin: 10px 0 0; font-size: 18px; font-weight: 600;
+  text-shadow: 0 1px 0 #e8e2d4;
+}
+.rivet {
+  position: absolute; width: 14px; height: 14px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #e8e2d4, #8d8779 55%, #55504a);
+  border: 2px solid #26221c;
+}
+.rivet.r1 { left: 10px; top: 10px; } .rivet.r2 { right: 10px; top: 10px; }
+.rivet.r3 { left: 10px; bottom: 10px; } .rivet.r4 { right: 10px; bottom: 10px; }
+#lose-line { font-size: 24px; font-weight: 700; }
+#choice-title { font-size: 26px; font-weight: 800; }
+/* 始めの画面 (A15): 題の鉄板とボタンを上に寄せる。真ん中は主人公と
+   デモのロボット達が見える所 (カメラも js/view.js で別姿勢にしている)。 */
+#screen-title { justify-content: flex-start; padding-top: 7vh; gap: 14px; }

@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>光だねの庭</title>
+    <style>
+        body {
+            background-color: #1a1a2e;
+            color: #e0e0e0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            overflow: hidden;
+        }
+        #game-container {
+            position: relative;
+            width: 480px;
+            height: 320px;
+            background-color: #0f0f1a;
+            border: 4px solid #303050;
+            border-radius: 8px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            overflow: hidden;
+        }
+        #field {
+            width: 100%;
+            height: 100%;
+        }
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background-color: rgba(0, 0, 0, 0.6);
+            z-index: 10;
+        }
+        h1 { margin: 0 0 20px 0; font-size: 32px; color: #fff; text-shadow: 0 0 10px #fff; }
+        button {
+            padding: 10px 30px;
+            font-size: 18px;
+            cursor: pointer;
+            background: #4e4e8e;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            transition: background 0.2s;
+        }
+        button:hover { background: #6e6ebf; }
+        #hud {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+            z-index: 5;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px #000;
+        }
+        .hidden { display: none !important; }
+        #final-score { font-size: 24px; margin-bottom: 15px; }
+        .new-record { color: #ffda79; font-size: 20px; display: block; margin-top: 5px; }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <canvas id="field" width="480" height="320"></canvas>
+        
+        <div id="hud">
+            <div id="score-display">点数: 0</div>
+            <div id="time-display">残り: 30.0</div>
+        </div>
+
+        <div id="title-screen" class="ui-layer">
+            <h1>光だねの庭</h1>
+            <button id="start-btn">はじめる</button>
+        </div>
+
+        <div id="over-screen" class="ui-layer hidden">
+            <h1>終了</h1>
+            <div id="final-score">点数: 0</div>
+            <button id="retry-btn">もういちど</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('field');
+        const ctx = canvas.getContext('2d');
+        const scoreDisplay = document.getElementById('score-display');
+        const timeDisplay = document.getElementById('time-display');
+        const titleScreen = document.getElementById('title-screen');
+        const overScreen = document.getElementById('over-screen');
+        const startBtn = document.getElementById('start-btn');
+        const retryBtn = document.getElementById('retry-btn');
+        const finalScoreDisplay = document.getElementById('final-score');
+
+        // Game State
+        let state = 'title';
+        let score = 0;
+        let timeLeft = 30;
+        let best = parseInt(localStorage.getItem('hikari_best')) || 0;
+        let player = { x: 240, y: 160 };
+        let seeds = [];
+        let flowers = []; // {x, y, color, size}
+        let keys = {};
+        let lastTickTime = 0;
+
+        // Constants
+        const PLAYER_RADIUS = 12;
+        const SEED_RADIUS = 6;
+
+        // Input handling
+        window.addEventListener('keydown', (e) => {
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+                e.preventDefault();
+            }
+            keys[e.key] = true;
+        });
+        window.addEventListener('keyup', (e) => {
+            keys[e.key] = false;
+        });
+
+        function initGame() {
+            state = 'playing';
+            score = 0;
+            timeLeft = 30;
+            player = { x: 240, y: 160 };
+            seeds = [];
+            flowers = [];
+            for(let i=0; i<3; i++) spawnSeed();
+            
+            titleScreen.classList.add('hidden');
+            overScreen.classList.add('hidden');
+            lastTickTime = performance.now();
+        }
+
+        function spawnSeed() {
+            let x, y, dist;
+            let attempts = 0;
+            do {
+                x = Math.random() * (460 - 20) + 20;
+                y = Math.random() * (300 - 20) + 20;
+                dist = Math.hypot(x - player.x, y - player.y);
+                attempts++;
+            } while (dist < 60 && attempts < 100);
+
+            const kind = Math.random() < 0.2 ? 'gold' : 'normal';
+            seeds.push({ x, y, kind });
+        }
+
+        function gameOver() {
+            state = 'over';
+            let isNewRecord = false;
+            if (score > best) {
+                best = score;
+                localStorage.setItem('hikari_best', best);
+                isNewRecord = true;
+            }
+            
+            finalScoreDisplay.innerHTML = `点数: ${score}${isNewRecord ? '<span class="new-record">新記録！</span>' : ''}`;
+            overScreen.classList.remove('hidden');
+        }
+
+        function tick(ms) {
+            if (state !== 'playing') return;
+
+            const dt = ms / 1000;
+            timeLeft -= dt;
+
+            if (timeLeft <= 0) {
+                timeLeft = 0;
+                gameOver();
+                return;
+            }
+
+            // Speed logic
+            let speed = 160;
+            if (score >= 5 && score < 10) speed = 200;
+            else if (score >= 10) speed = 240;
+
+            // Movement
+            let dx = 0;
+            let dy = 0;
+            if (keys.ArrowLeft) dx -= 1;
+            if (keys.ArrowRight) dx += 1;
+            if (keys.ArrowUp) dy -= 1;
+            if (keys.ArrowDown) dy += 1;
+
+            if (dx !== 0 || dy !== 0) {
+                const mag = Math.hypot(dx, dy);
+                // Normalize and apply speed
+                player.x += (dx / mag) * speed * dt;
+                player.y += (dy / mag) * speed * dt;
+            }
+
+            // Boundary check
+            player.x = Math.max(PLAYER_RADIUS, Math.min(480 - PLAYER_RADIUS, player.x));
+            player.y = Math.max(PLAYER_RADIUS, Math.min(320 - PLAYER_RADIUS, player.y));
+
+            // Seed collision
+            for (let i = seeds.length - 1; i >= 0; i--) {
+                const s = seeds[i];
+                const dist = Math.hypot(player.x - s.x, player.y - s.y);
+                if (dist <= PLAYER_RADIUS + SEED_RADIUS) {
+                    // Collect
+                    let points = s.kind === 'gold' ? 3 : 1;
+                    if (timeLeft <= 5) points *= 2;
+                    score += points;
+
+                    if (s.kind === 'gold') {
+                        timeLeft = Math.min(30, timeLeft + 2);
+                    }
+
+                    // Add flower at seed location
+                    flowers.push({
+                        x: s.x, 
+                        y: s.y, 
+                        size: Math.random() * 3 + 2, 
+                        color: s.kind === 'gold' ? '#ffd700' : '#ffffff'
+                    });
+
+                    // Replace seed
+                    seeds.splice(i, 1);
+                    spawnSeed();
+                }
+            }
+        }
+
+        // Main Loop
+        function update(timestamp) {
+            const dt = timestamp - lastTickTime;
+            lastTickTime = timestamp;
+
+            if (state === 'playing') {
+                tick(dt);
+            }
+
+            draw();
+            requestAnimationFrame(update);
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw flowers
+            flowers.forEach(f => {
+                ctx.fillStyle = f.color;
+                ctx.beginPath();
+                ctx.arc(f.x, f.y, f.size, 0, Math.PI * 2);
+                ctx.fill();
+                // Tiny glow for flowers
+                ctx.shadowBlur = 5;
+                ctx.shadowColor = f.color;
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+            });
+
+            // Draw seeds
+            seeds.forEach(s => {
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = s.kind === 'gold' ? '#ffd700' : '#ffffff';
+                ctx.fillStyle = s.kind === 'gold' ? '#ffd700' : '#ffffff';
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, SEED_RADIUS, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            });
+
+            // Draw player
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = '#88ccff';
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, PLAYER_RADIUS, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+
+            // UI update
+            scoreDisplay.innerText = `点数: ${score}`;
+            timeDisplay.innerText = `残り: ${timeLeft.toFixed(1)}`;
+            if (timeLeft <= 5 && state === 'playing') {
+                timeDisplay.style.color = '#ff6666';
+            } else {
+                timeDisplay.style.color = '#e0e0e0';
+            }
+        }
+
+        // API Interface
+        window.__game = {
+            get state() { return state; },
+            get score() { return score; },
+            get timeLeft() { return timeLeft; },
+            get best() { return best; },
+            get player() { return { ...player }; },
+            get seeds() { return seeds.map(s => ({ ...s })); },
+            tick(ms) { tick(ms); },
+            setSeeds(list) {
+                seeds = list.map(s => ({ ...s }));
+            }
+        };
+
+        // Event Listeners
+        startBtn.addEventListener('click', initGame);
+        retryBtn.addEventListener('click', initGame);
+
+        // Start loop
+        requestAnimationFrame(update);
+
+    </script>
+</body>
+</html>

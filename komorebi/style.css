@@ -1,0 +1,435 @@
+html, body {
+  margin: 0; padding: 0; width: 100%; height: 100%;
+  overflow: hidden; background: #aee1f9;
+  font-family: "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Yu Gothic UI", "Yu Gothic", sans-serif;
+  user-select: none; -webkit-user-select: none;
+}
+#app, #app canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#app canvas { touch-action: none; } /* 指の ドラッグで 画面が 動かないように */
+/* I30 3周目: 止まった 間だけ ごく くすませる 「冻结」。つづけると
+   やわらかく 戻る (filter の 移行。明滅では ない・遊ぶ間は無変更) */
+#app canvas { transition: filter .45s ease; }
+#app canvas.frozen { filter: saturate(.68) brightness(.95); }
+.hidden { display: none !important; }
+
+/* HUD: 画面の左上の端に 集めて 小さく。丸い字・濃い縁取り・丸い 土の だぬ */
+#hud {
+  position: fixed; top: 9px; left: 10px;
+  display: flex; gap: 6px; align-items: center;
+  pointer-events: none;
+}
+#hud span {
+  font-size: 14px; font-weight: 800; color: #fffbe8;
+  letter-spacing: .02em; white-space: nowrap;
+  background: rgba(64, 45, 26, .62); border: 2px solid rgba(255, 251, 232, .28);
+  border-radius: 999px; padding: 3px 11px 4px;
+  box-shadow: 0 2px 5px rgba(30, 20, 8, .30);
+  text-shadow: -1px -1px 0 #3a2814, 1px -1px 0 #3a2814,
+               -1px 1px 0 #3a2814, 1px 1px 0 #3a2814, 0 2px 3px rgba(0,0,0,.35);
+}
+
+/* HUD の 絵 (I17 2周目): CSS の 形だけ (絵文字は 使わない・headless で
+   四角く なる のを 避ける)。疑似要素なので 「字の四角」の 数も 変わらない。 */
+#hud span::before {
+  content: ""; display: inline-block; margin-right: 6px;
+  vertical-align: -1px; flex: none;
+}
+#hudWood::before { /* 木材: 丸い 短冊 (茶の 木目 + 暗い 輪郭) */
+  width: 15px; height: 9px; border-radius: 5px;
+  background: linear-gradient(180deg, #c08a4e, #8a5a33);
+  box-shadow: inset 0 0 0 2px rgba(74, 53, 32, .55), 0 1px 2px rgba(30, 20, 8, .35);
+}
+#hudMoney::before { /* お金: 金の コイン (明るい 中心 + 暗い ふち) */
+  width: 11px; height: 11px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff3c4, #e8b23d 72%);
+  box-shadow: inset 0 0 0 2px rgba(168, 122, 30, .75), 0 1px 2px rgba(30, 20, 8, .35);
+}
+#hudCarry::before { /* 背中の数: 小さい かご (ふちが 明るい 織り) */
+  width: 12px; height: 10px; border-radius: 3px 3px 6px 6px;
+  background: linear-gradient(180deg, #d8a860 0 32%, #a9743f 32%);
+  box-shadow: inset 0 0 0 2px rgba(74, 53, 32, .5), 0 1px 2px rgba(30, 20, 8, .35);
+}
+/* 数が 変わった時 ちいさく はねる (transform を 壊さない scale プロパティ。
+   JS 側で 0.45 秒に 1回まで おさえて あるので びくびく しない) */
+#hud span.bump { animation: hudBump .2s ease-out; }
+@keyframes hudBump { 0% { scale: 1.12; } 100% { scale: 1; } }
+
+/* HUD の 入り (I17 3周目): タイトル/一時停止 から 遊ぶに 戻った時だけ
+   だぬが 上から やわらかく 入る (1 個ずつ 順番に)。translate と opacity
+   だけなので はね (scale) の animation と 両立する。 */
+#hud.in span { animation: hudIn .5s ease-out backwards; }
+#hud.in span:nth-child(2) { animation-delay: .08s; }
+#hud.in span:nth-child(3) { animation-delay: .16s; }
+@keyframes hudIn {
+  from { opacity: 0; translate: 0 -14px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+/* 背中の数 (I17 3周目): かごの だぬの したの 細い 金の 入りバー。
+   背中に 何割 積んだか が 一目で 分かる (padLabel の 進みバーと 同じ 見せ方)。
+   --fill は JS が 数と 一緒に 書く (0%〜100%)。字の要素は 増やさない。 */
+#hudCarry { position: relative; padding-bottom: 8px; }
+#hudCarry::after {
+  content: ""; position: absolute; left: 11px; right: 11px; bottom: 3px;
+  height: 3px; border-radius: 2px;
+  background: linear-gradient(90deg,
+    #ffd76e var(--fill, 0%), rgba(30, 20, 8, .45) var(--fill, 0%));
+}
+/* っぱい 積めた時は バーも 明るい 金に (full の 字と 一緒に) */
+#hudCarry.full::after {
+  background: linear-gradient(90deg,
+    #ffe9a8 var(--fill, 100%), rgba(30, 20, 8, .45) var(--fill, 100%));
+}
+
+/* +N の 飛び出し (I17 3周目): お金が 増えた時だけ HUD の したに 小さい
+   金の 字が 上へ 浮いて 消える (0.5 秒に 1回まで 集めて 出す)。hidden の
+   間は 画面に 無いので 「字の四角」の 数も 変わらない。 */
+#hudGain {
+  position: fixed; top: 46px; left: 16px;
+  font-size: 13px; font-weight: 800; color: #ffe9a8;
+  letter-spacing: .02em; white-space: nowrap; pointer-events: none;
+  text-shadow: -1px -1px 0 #3a2814, 1px -1px 0 #3a2814,
+               -1px 1px 0 #3a2814, 1px 1px 0 #3a2814, 0 2px 3px rgba(0,0,0,.35);
+  animation: hudGainFloat .95s ease-out forwards;
+}
+@keyframes hudGainFloat {
+  0% { opacity: 0; translate: 0 8px; }
+  18% { opacity: 1; }
+  100% { opacity: 0; translate: 0 -14px; }
+}
+/* 背中に いっぱい 積めた時だけ だぬの ふちと 字が 暖色に (静的な 色。明滅ではない) */
+#hudCarry.full { border-color: rgba(255, 215, 110, .8); color: #ffe9a8; }
+
+/* 建てる場所の小さな表示 (印のそば。主人公の左右にずらす) */
+#padLabel {
+  position: fixed; transform: translate(-50%, -50%);
+  font-size: 13px; font-weight: 700; color: #fffbe8;
+  text-shadow: -1px -1px 0 #4a3520, 1px -1px 0 #4a3520,
+               -1px 1px 0 #4a3520, 1px 1px 0 #4a3520;
+  background: rgba(74, 53, 32, .55); border-radius: 10px; padding: 2px 8px;
+  pointer-events: none; white-space: nowrap;
+}
+/* 建てる場所の表示 (I12 2周目): 足りた 資源は 緑がかる。
+   数が 変わった時 ちいさく はねる (transform は translate のまま。scale は 別の プロパティ) */
+#padLabel span.ok { color: #b9f0ae; }
+#padLabel.pop { animation: padPop .22s ease-out; }
+@keyframes padPop { 0% { scale: 1.22; } 100% { scale: 1; } }
+/* 建てる場所の表示 (I12 3周目): だぬの したの 細い 金の 進みバー。
+   印の 進み弧と 同じ 払いの 進み (飛んでいる物も 含む) */
+#padLabel .pbar {
+  display: block; height: 3px; margin-top: 2px;
+  border-radius: 2px; background: rgba(30, 20, 8, .45); overflow: hidden;
+}
+#padLabel .pbar i {
+  display: block; height: 100%; border-radius: 2px;
+  background: linear-gradient(90deg, #ffd76e, #ffe9a8);
+}
+
+/* 進み具合の表示 (I26): 画面の下端中央の小さいだぬ。
+   主人公は画面のほぼ真ん中なので、下端に寄せて重ねない */
+#goalHint {
+  position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+  font-size: 12px; font-weight: 700; color: #fffbe8;
+  letter-spacing: .03em; white-space: nowrap;
+  background: rgba(64, 45, 26, .55); border: 2px solid rgba(255, 251, 232, .25);
+  border-radius: 999px; padding: 2px 11px 3px;
+  box-shadow: 0 2px 5px rgba(30, 20, 8, .28);
+  pointer-events: none;
+  text-shadow: -1px -1px 0 #3a2814, 1px -1px 0 #3a2814,
+               -1px 1px 0 #3a2814, 1px 1px 0 #3a2814;
+}
+
+/* ドラッグの環と つまみ (I18 2周目): 押した 場所に 環が 出て、
+   つまみが 指に ついて 動く (ふり まで で clamp)。字は 無い。
+   pointer-events: none なので ドラッグの 邪魔は しない */
+#dragStick {
+  position: fixed; width: 132px; height: 132px; margin: -66px 0 0 -66px;
+  border-radius: 50%; pointer-events: none; z-index: 30;
+  border: 2px solid rgba(255, 251, 232, .45);
+  background: radial-gradient(circle, rgba(64, 45, 26, .08) 55%, rgba(64, 45, 26, .24));
+  box-shadow: 0 2px 8px rgba(30, 20, 8, .18);
+}
+#dragKnob {
+  position: absolute; left: 50%; top: 50%; width: 36px; height: 36px;
+  margin: -18px 0 0 -18px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fffbe8, #e5d5b2 78%);
+  border: 2px solid rgba(74, 53, 32, .4);
+  box-shadow: 0 2px 5px rgba(30, 20, 8, .3);
+}
+#title {
+  position: fixed; inset: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 10px;
+  cursor: pointer;
+}
+/* I19 2周目: 画面の 端を ごく うすく 暗く (動く 村の 背景と 題を
+   やわらかく 分ける)。中心は 透明 なので 字と ボタンは 暗く ならない。
+   pointer-events: none なので クリックの 邪魔は しない */
+#title::before {
+  content: ""; position: fixed; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 76% 66% at 50% 44%,
+    transparent 52%, rgba(26, 44, 20, .13) 80%, rgba(26, 44, 20, .26) 100%);
+}
+/* ロゴ: 上の 小さい 字 (葉つき) + 下の 大きい 字。背后に うすい 木漏れ日 */
+#logo {
+  position: relative; text-align: center;
+  /* I19 3周目: 開いた 瞬間は 上から 「ぽん」と 落ちて (建つ 見せ方)、
+     そのあと のどかな 浮きへ 引き継ぐ (transform の 取り合いは 順番に) */
+  animation:
+    logoDrop .8s ease-out backwards,
+    logoFloat 5.5s ease-in-out .8s infinite;
+}
+@keyframes logoDrop {
+  0% { opacity: 0; transform: translateY(-42px) scale(.94); }
+  62% { opacity: 1; transform: translateY(6px) scale(1.02); }
+  82% { transform: translateY(-3px) scale(1); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+#logo::before {
+  content: ""; position: absolute; left: 50%; top: 50%;
+  width: 160%; height: 200%; transform: translate(-50%, -50%);
+  background:
+    radial-gradient(48px 36px at 16% 20%, rgba(255, 250, 205, .32), transparent 70%),
+    radial-gradient(62px 44px at 80% 14%, rgba(255, 250, 205, .26), transparent 70%),
+    radial-gradient(40px 30px at 64% 80%, rgba(255, 250, 205, .22), transparent 70%),
+    radial-gradient(54px 38px at 28% 84%, rgba(255, 250, 205, .18), transparent 70%);
+  pointer-events: none;
+  /* I19 2周目: 木漏れ日 が のどかに 流れる (transform を 壊さない
+     translate プロパティ。明滅ではなく ゆっくりな 移動) */
+  animation: dappleDrift 17s ease-in-out infinite alternate;
+}
+@keyframes dappleDrift {
+  from { translate: 0 0; }
+  to { translate: 16px -10px; }
+}
+.logo-row {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 14px;
+}
+.logo-sub {
+  font-size: clamp(20px, 3.6vw, 34px); font-weight: 800; color: #fffbe8;
+  letter-spacing: .30em; text-indent: .30em; white-space: nowrap;
+  text-shadow: -2px -2px 0 #3f7a3a, 2px -2px 0 #3f7a3a,
+               -2px 2px 0 #3f7a3a, 2px 2px 0 #3f7a3a, 0 4px 8px rgba(0,0,0,.3);
+}
+/* 葉 (CSS の 形だけ。絵文字は 使わない)。I19 3周目: のどかに 揺れる
+   (rotate プロパティ。transform の 傾きと 合成される・位相を ずらす) */
+.leaf {
+  width: 21px; height: 13px; display: inline-block; flex: none;
+  background: linear-gradient(135deg, #7ccb62, #3f9a4f);
+  box-shadow: 0 2px 3px rgba(30, 50, 20, .30);
+}
+.leaf-l { border-radius: 4% 96% 4% 96% / 4% 96% 4% 96%; transform: rotate(-24deg);
+  animation: leafSwayL 4.6s ease-in-out infinite alternate; }
+.leaf-r { border-radius: 96% 4% 96% 4% / 96% 4% 96% 4%; transform: rotate(24deg);
+  animation: leafSwayR 4.6s ease-in-out -1.7s infinite alternate; }
+@keyframes leafSwayL { from { rotate: -7deg; } to { rotate: 7deg; } }
+@keyframes leafSwayR { from { rotate: 7deg; } to { rotate: -7deg; } }
+.logo-main {
+  position: relative; display: inline-block; margin-top: 10px;
+  /* I19 3周目: 題を 手作業の 木札に のせた (村の 立て札と 同じ 木と 粘土の 形)。
+     木目の 帯 + 丸い ふち + くぎ 2 本 + ごく 少し 傾く (rotate プロパティ) */
+  padding: 8px 30px 14px;
+  background:
+    repeating-linear-gradient(93deg, rgba(74, 53, 32, .12) 0 3px, transparent 3px 27px),
+    linear-gradient(180deg, #b5804a 0%, #9a6a3d 55%, #8a5a33 100%);
+  border: 4px solid #4a3520; border-radius: 22px;
+  box-shadow: 0 9px 20px rgba(30, 20, 8, .38),
+              inset 0 2px 0 rgba(255, 240, 200, .30),
+              inset 0 -4px 0 rgba(58, 40, 20, .35);
+  rotate: -1.2deg;
+  /* I19 2周目: 下の 段も 单独に tiny に 浮く (上の 段と 位相が ずれて
+     手作業の 札の ように。親の logoFloat と 合わせて のどか) */
+  animation: logoFloat2 6.9s ease-in-out infinite;
+  font-size: clamp(42px, 9vw, 88px); font-weight: 900; color: #fffbe8;
+  letter-spacing: .06em; text-indent: .06em; white-space: nowrap;
+  text-shadow: -3px -3px 0 #3a2814, 3px -3px 0 #3a2814,
+               -3px 3px 0 #3a2814, 3px 3px 0 #3a2814,
+               -3px 0 0 #3a2814, 3px 0 0 #3a2814,
+               0 -3px 0 #3a2814, 0 3px 0 #3a2814,
+               0 5px 8px rgba(30, 20, 8, .45);
+}
+/* くぎ 2 本 (上の そば。疑似要素なので 字の 数も 増えない) */
+.logo-main::before, .logo-main::after {
+  content: ""; position: absolute; top: 9px; width: 9px; height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #efe2c0, #8a7a58 72%);
+  box-shadow: 0 1px 2px rgba(30, 20, 8, .5);
+}
+.logo-main::before { left: 13px; }
+.logo-main::after { right: 13px; }
+.logo-main .warm { color: #ffe9a8; text-shadow: -3px -3px 0 #6b4a12, 3px -3px 0 #6b4a12,
+               -3px 3px 0 #6b4a12, 3px 3px 0 #6b4a12,
+               -3px 0 0 #6b4a12, 3px 0 0 #6b4a12,
+               0 -3px 0 #6b4a12, 0 3px 0 #6b4a12,
+               0 5px 8px rgba(30, 20, 8, .45); }
+@keyframes logoFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes logoFloat2 { 0%, 100% { translate: 0 0; } 50% { translate: 0 -4px; } }
+#title .start {
+  margin: 14px 0 0; font-size: 20px; font-weight: 700; color: #fff;
+  text-shadow: -2px -2px 0 #4a3520, 2px -2px 0 #4a3520,
+               -2px 2px 0 #4a3520, 2px 2px 0 #4a3520;
+  /* I19 3周目: ロゴの 後ろから ちいさく 入って から 呼吸 */
+  animation: titleFadeIn .6s ease-out .55s backwards,
+             breathe 2.4s ease-in-out .55s infinite;
+}
+#title .hint {
+  margin: 4px 0 0; font-size: 13px; color: #f4ffe9;
+  text-shadow: -1px -1px 0 #4a3520, 1px -1px 0 #4a3520,
+               -1px 1px 0 #4a3520, 1px 1px 0 #4a3520;
+  animation: titleFadeIn .6s ease-out .75s backwards;
+}
+@keyframes titleFadeIn {
+  from { opacity: 0; translate: 0 12px; }
+  to { opacity: 1; translate: 0 0; }
+}
+/* つづきから / はじめから (保存があればタイトルに 並んで 出る)。
+   I19 3周目: ロゴの したから やわらかく 入る (translate+opacity だけ) */
+#titleBtns { display: flex; gap: 12px; align-items: center; margin-top: 14px;
+  animation: titleFadeIn .6s ease-out .65s backwards; }
+/* つづきから の 小さい 葉 (CSS の 形だけ・疑似要素) */
+#continueBtn::before {
+  content: ""; display: inline-block; vertical-align: -1px; margin-right: 10px;
+  width: 17px; height: 11px;
+  background: linear-gradient(135deg, #9fdc7d, #58b25e);
+  border-radius: 4% 96% 4% 96% / 4% 96% 4% 96%;
+  box-shadow: 0 1px 2px rgba(30, 50, 20, .4);
+}
+/* はじめから の 小さい め (2 枚の 葉) */
+#newGameBtn::before {
+  content: ""; display: inline-block; vertical-align: -1px; margin-right: 8px;
+  width: 9px; height: 9px;
+  background: linear-gradient(135deg, #9fdc7d, #58b25e);
+  border-radius: 4% 96% 4% 96% / 4% 96% 4% 96%;
+  box-shadow: 5px -3px 0 -1px #7ccb62;
+}
+#continueBtn {
+  padding: 10px 34px;
+  font-family: inherit; font-size: 19px; font-weight: 800; color: #fffbe8;
+  letter-spacing: .12em; text-indent: .12em;
+  background: linear-gradient(#9a6a3d, #7a4f2a);
+  border: 3px solid #4a3520; border-radius: 999px; cursor: pointer;
+  box-shadow: 0 4px 10px rgba(30, 20, 8, .35), inset 0 2px 0 rgba(255, 240, 200, .25);
+  text-shadow: -1px -1px 0 #4a3520, 1px -1px 0 #4a3520,
+               -1px 1px 0 #4a3520, 1px 1px 0 #4a3520;
+}
+#continueBtn:hover { filter: brightness(1.12); }
+#newGameBtn {
+  padding: 7px 20px;
+  font-family: inherit; font-size: 14px; font-weight: 700; color: #fffbe8;
+  background: rgba(74, 53, 32, .6); border: 2px solid #4a3520; border-radius: 16px;
+  cursor: pointer;
+  text-shadow: -1px -1px 0 #4a3520, 1px -1px 0 #4a3520,
+               -1px 1px 0 #4a3520, 1px 1px 0 #4a3520;
+}
+#newGameBtn:hover { background: rgba(96, 70, 44, .75); }
+@keyframes breathe { 0%,100% { opacity: .55; } 50% { opacity: 1; } }
+
+/* 木漏れ日の 光の 粒子 (I19 3周目): 画面の したから のどかに 昇る
+   小さい 光の だま 7 個 (字は 無い・pointer-events none・明滅では ない)。
+   負の delay で 開いた 瞬間から 空中に 散布される */
+#motes { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+#motes span {
+  position: absolute; bottom: -26px; border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle at 40% 35%,
+    rgba(255, 250, 214, .9), rgba(255, 244, 180, .3) 58%, transparent 74%);
+  animation: moteRise linear infinite;
+}
+#motes span:nth-child(1) { left: 7%;  width: 13px; height: 13px; animation-duration: 14s;   animation-delay: -3s; }
+#motes span:nth-child(2) { left: 19%; width: 9px;  height: 9px;  animation-duration: 17s;   animation-delay: -11s; }
+#motes span:nth-child(3) { left: 32%; width: 15px; height: 15px; animation-duration: 12.5s; animation-delay: -7s; }
+#motes span:nth-child(4) { left: 48%; width: 8px;  height: 8px;  animation-duration: 18s;   animation-delay: -14s; }
+#motes span:nth-child(5) { left: 63%; width: 12px; height: 12px; animation-duration: 13.5s; animation-delay: -5s; }
+#motes span:nth-child(6) { left: 79%; width: 10px; height: 10px; animation-duration: 16s;   animation-delay: -9s; }
+#motes span:nth-child(7) { left: 91%; width: 14px; height: 14px; animation-duration: 15s;   animation-delay: -1s; }
+@keyframes moteRise {
+  0% { transform: translate(0, 0) scale(.7); opacity: 0; }
+  10% { opacity: .5; }
+  50% { transform: translate(26px, -52vh) scale(1); opacity: .38; }
+  85% { opacity: .3; }
+  100% { transform: translate(-14px, -106vh) scale(.85); opacity: 0; }
+}
+
+/* 一時停止 */
+#pauseOverlay {
+  position: fixed; inset: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  /* I30 2周目: うすい びねっと (中心は 透かして 村が 見える・端だけ 暗く) */
+  background: radial-gradient(ellipse at center,
+              rgba(40, 60, 30, .26) 0%, rgba(36, 54, 26, .38) 62%, rgba(28, 44, 20, .52) 100%);
+  cursor: pointer;
+}
+/* I30 3周目: 村の 木の 札 パネル (題の ロゴと 同じ 木と 粘土の 形)。
+   開いた 瞬間は 上から 「ぽん」と 落ちて から 静かに 座る */
+#pauseCard {
+  position: relative; text-align: center;
+  padding: 16px 34px 18px;
+  background:
+    repeating-linear-gradient(93deg, rgba(74, 53, 32, .12) 0 3px, transparent 3px 27px),
+    linear-gradient(180deg, rgba(181, 128, 74, .94) 0%, rgba(154, 106, 61, .94) 55%, rgba(138, 90, 51, .94) 100%);
+  border: 4px solid #4a3520; border-radius: 22px;
+  box-shadow: 0 9px 20px rgba(30, 20, 8, .38),
+              inset 0 2px 0 rgba(255, 240, 200, .30),
+              inset 0 -4px 0 rgba(58, 40, 20, .35);
+  animation: pauseDrop .5s ease-out;
+}
+@keyframes pauseDrop {
+  0% { opacity: 0; translate: 0 -30px; scale: .95; }
+  62% { opacity: 1; translate: 0 5px; scale: 1.02; }
+  100% { opacity: 1; translate: 0 0; scale: 1; }
+}
+/* くぎ 2 本 (ロゴの 札と 同じ。疑似要素なので 字の 数は 増えない) */
+#pauseCard::before, #pauseCard::after {
+  content: ""; position: absolute; top: 9px; width: 9px; height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #efe2c0, #8a7a58 72%);
+  box-shadow: 0 1px 2px rgba(30, 20, 8, .5);
+}
+#pauseCard::before { left: 13px; }
+#pauseCard::after { right: 13px; }
+#pauseOverlay p {
+  margin: 0; font-size: 34px; font-weight: 900; color: #fffbe8;
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  text-shadow: -2px -2px 0 #4a3520, 2px -2px 0 #4a3520,
+               -2px 2px 0 #4a3520, 2px 2px 0 #4a3520;
+}
+/* I30 3周目: 村の まとめ (小さい 2 行。札の した・ボタンの上) */
+#pauseSum {
+  margin-top: 10px; display: flex; flex-direction: column; gap: 3px;
+  font-size: 14px; font-weight: 700; color: #fffbe8; letter-spacing: .02em;
+  text-shadow: -1px -1px 0 #4a3520, 1px -1px 0 #4a3520,
+               -1px 1px 0 #4a3520, 1px 1px 0 #4a3520;
+}
+#pauseOverlay small { color: #f4ffe9; font-size: 14px; margin-top: 10px;
+  text-shadow: -1px -1px 0 #4a3520, 1px -1px 0 #4a3520; }
+/* 一時停止の ボタン (つづきから/はじめから と 同じ 木の だぬ) */
+#pauseBtns { display: flex; gap: 12px; align-items: center; margin-top: 14px; }
+#resumeBtn {
+  padding: 10px 34px;
+  font-family: inherit; font-size: 19px; font-weight: 800; color: #fffbe8;
+  letter-spacing: .12em; text-indent: .12em;
+  background: linear-gradient(#9a6a3d, #7a4f2a);
+  border: 3px solid #4a3520; border-radius: 999px; cursor: pointer;
+  box-shadow: 0 4px 10px rgba(30, 20, 8, .35), inset 0 2px 0 rgba(255, 240, 200, .25);
+  text-shadow: -1px -1px 0 #4a3520, 1px -1px 0 #4a3520,
+               -1px 1px 0 #4a3520, 1px 1px 0 #4a3520;
+}
+#resumeBtn:hover { filter: brightness(1.12); }
+#toTitleBtn {
+  padding: 7px 20px;
+  font-family: inherit; font-size: 14px; font-weight: 700; color: #fffbe8;
+  background: rgba(74, 53, 32, .6); border: 2px solid #4a3520; border-radius: 16px;
+  cursor: pointer;
+  text-shadow: -1px -1px 0 #4a3520, 1px -1px 0 #4a3520,
+               -1px 1px 0 #4a3520, 1px 1px 0 #4a3520;
+}
+#toTitleBtn:hover { background: rgba(96, 70, 44, .75); }
+/* おと の 入切 ボタン (I30 2周目): タイトルへ と 同じ 形・オフの時は くすませる */
+#soundBtn {
+  padding: 7px 20px;
+  font-family: inherit; font-size: 14px; font-weight: 700; color: #fffbe8;
+  background: rgba(74, 53, 32, .6); border: 2px solid #4a3520; border-radius: 16px;
+  cursor: pointer;
+  text-shadow: -1px -1px 0 #4a3520, 1px -1px 0 #4a3520,
+               -1px 1px 0 #4a3520, 1px 1px 0 #4a3520;
+}
+#soundBtn:hover { background: rgba(96, 70, 44, .75); }
+#soundBtn.off { background: rgba(50, 40, 28, .62); color: #c9bda6; }

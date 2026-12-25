@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ひだまり線路</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div id="hud" class="hidden">
+    <div id="hud-left">
+      <span class="chip" id="hud-level">面 1</span>
+      <span class="chip" id="hud-moves">手数 0</span>
+      <span class="chip" id="hud-stars">ほしい ★★★</span>
+      <span class="chip" id="hud-connected">つないだ色 0</span>
+      <span class="chip" id="hud-filled">うまった 0%</span>
+    </div>
+    <div id="hud-right">
+      <button id="btn-undo" type="button">もどす (Z)</button>
+      <button id="btn-redo" type="button">すすめる (Y)</button>
+      <button id="btn-reset" type="button">やり直し (R)</button>
+      <button id="btn-list" type="button">一覧 (Esc)</button>
+      <button id="btn-sound" type="button">音 (M)</button>
+    </div>
+  </div>
+
+  <div id="screen-title" class="screen">
+    <div class="card title-card">
+      <h1>ひだまり線路</h1>
+      <p class="howto">同じ色のえきどうしを、芝生のマスに線路でつなごう。すべてのマスをうめたらクリア!</p>
+      <button id="btn-start" class="big" type="button">はじめる (Enter)</button>
+    </div>
+  </div>
+
+  <div id="screen-select" class="screen hidden">
+    <div class="card select-card">
+      <h2>面の一覧</h2>
+      <div id="select-progress"></div>
+      <div id="level-grid"></div>
+      <p class="hint">クリックでその面を始める。Enter は、まだクリアしていない一番前の面へ進む。</p>
+    </div>
+  </div>
+
+  <div id="screen-clear" class="screen hidden">
+    <div class="card clear-card">
+      <h2 id="clear-title">クリア!</h2>
+      <div id="clear-stars"></div>
+      <p id="clear-moves"></p>
+      <p id="clear-record"></p>
+      <p id="clear-goal"></p>
+      <button id="btn-next" class="big" type="button">次の面へ (Enter)</button>
+    </div>
+  </div>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>

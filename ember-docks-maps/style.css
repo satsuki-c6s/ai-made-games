@@ -1,0 +1,724 @@
+/* EMBER DOCKS — HUD & screens */
+:root {
+  --navy: #1B2430;
+  --bluegrey: #3E5C76;
+  --sand: #C9C2B0;
+  --orange: #F2A541;
+  --redorange: #E4572E;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: var(--navy); }
+body { font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif; color: var(--sand); }
+#app { position: fixed; inset: 0; }
+#canvas-holder, #canvas-holder canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.hidden { display: none !important; }
+
+/* ---------- HUD ---------- */
+#hud { position: absolute; inset: 0; pointer-events: none; user-select: none; }
+
+#crosshair { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+/* 回 82 (I12 3 周目): 暗い縁取りを 1 重ねる。明るい床 (砂色のコンクリ) の上でも
+   橙の線が "消えない"。橙 + 紺の縁 + 紺の glow = どの地の上でも読める照準。 */
+.ch-line { position: absolute; background: var(--orange);
+  box-shadow: 0 0 0 1px rgba(27,36,48,.85), 0 0 4px rgba(27,36,48,.9); }
+.ch-top    { left: -1px; top: -14px; width: 2px; height: 8px; }
+.ch-bottom { left: -1px; top: 6px;  width: 2px; height: 8px; }
+.ch-left   { top: -1px; left: -14px; height: 2px; width: 8px; }
+.ch-right  { top: -1px; left: 6px;  height: 2px; width: 8px; }
+.ch-dot { position: absolute; left: -1.5px; top: -1.5px; width: 3px; height: 3px; border-radius: 50%;
+  background: var(--orange); box-shadow: 0 0 0 1px rgba(27,36,48,.85); }
+/* 弾 0 のあいだ照準も赤橙に (回 82): "撃てない" を照準自身の色で伝える。
+   文言 (#ammo-empty) と同じ状態 = 同じ色。hud.js が ammo<=0 で empty クラスを付ける。 */
+#crosshair.empty .ch-line, #crosshair.empty .ch-dot { background: var(--redorange); }
+/* 特技の待ち時間の輪 (回 38 / I20 3 周目): 照準のまわりの薄い輪 (半径 ~18.5px、
+   厚さ 3px)。照準の線 (14px まで) の外側なので線と重ならない。
+   橙の弧 = クールダウンから戻った分、青灰の軌道 = 残り (角度は hud.js が書く)。
+   mask で内と外を透明にして "輪" だけが見える。opacity は hud.js が
+   クールダウン中だけ 0.9 にする (終わりは 0 = 照準はいつもどおりの橙)。 */
+#cd-ring { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px;
+  border-radius: 50%; opacity: 0; pointer-events: none;
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 0 16.5px, #000 17px 20px, transparent 20.5px);
+  mask-image: radial-gradient(circle at 50% 50%, transparent 0 16.5px, #000 17px 20px, transparent 20.5px); }
+/* 当たり印 (回 52 / I10 2 周目): 中央に隙間のある 4 本の斜めの刻み。
+   刻みは rotate→translateX なので棒が斜めの方向を向き、中心から離して置ける。
+   コンテナ (#hitmarker) を scale すると刻みが外へ広がる = "はじけて消える"。
+   scale / opacity は hud.js が毎フレーム書く (ease-out の拡大 + 保持してからフェード) */
+#hitmarker { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.hm-tick { position: absolute; left: 0; top: 0; width: 9px; height: 2.5px;
+  margin-left: -4.5px; margin-top: -1.25px; background: var(--redorange);
+  box-shadow: 0 0 6px var(--redorange); }
+.hm-t1 { transform: rotate(45deg) translateX(9px); }
+.hm-t2 { transform: rotate(135deg) translateX(9px); }
+.hm-t3 { transform: rotate(225deg) translateX(9px); }
+.hm-t4 { transform: rotate(315deg) translateX(9px); }
+/* 倒した時の当たり印: 刻みが長くて太く + 中心の点。scale/opacity は hud.js が書く */
+#hitmarker.kill .hm-tick { width: 13px; height: 3px; margin-left: -6.5px; margin-top: -1.5px; }
+#hitmarker.kill .hm-t1 { transform: rotate(45deg) translateX(11px); }
+#hitmarker.kill .hm-t2 { transform: rotate(135deg) translateX(11px); }
+#hitmarker.kill .hm-t3 { transform: rotate(225deg) translateX(11px); }
+#hitmarker.kill .hm-t4 { transform: rotate(315deg) translateX(11px); }
+#hitmarker-dot { position: absolute; left: -2.5px; top: -2.5px; width: 5px; height: 5px;
+  border-radius: 50%; background: var(--redorange); box-shadow: 0 0 8px var(--redorange); display: none; }
+#hitmarker.kill #hitmarker-dot { display: block; }
+
+#damage-vignette { position: absolute; inset: 0;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(228,87,46,.55) 100%); }
+
+/* 撃たれた方角 (回 32 / I30 → 回 72 の 2 周目): 画面の端の赤橙の弧が "撃たれた方" を指す。
+   各 .dir-arc は全画面の容器で、画面の中心を中心に rotate する (角度は hud.js が書く)。
+   弧は上 (正面) に描き、右が正 = 時計回りに回る。4 本のスロットを重ねて
+   "同時に複数の方向から撃たれた" も読める (回 72)。
+   二重の弧 (外太・内細) で "方向" を読みやすく。色は赤橙 (ART: 敵・危険)。 */
+#damage-dir { position: absolute; inset: 0; pointer-events: none; }
+.dir-arc { position: absolute; inset: 0; opacity: 0; will-change: transform, opacity; }
+.dir-ring { position: absolute; left: 50%; top: 10px; width: 138px; height: 138px;
+  transform: translateX(-50%); border-radius: 50%;
+  border: 8px solid transparent; border-top-color: var(--redorange);
+  filter: drop-shadow(0 0 7px rgba(228,87,46,.75)); }
+.dir-ring::after { content: ""; position: absolute; left: 50%; top: 50%;
+  width: 96px; height: 96px; transform: translate(-50%, -50%); border-radius: 50%;
+  border: 4px solid transparent; border-top-color: rgba(228,87,46,.55); }
+/* 現れる時の "はじみ" (回 72): 輪郭が少し大きい所から収まる。opacity は hud.js が
+   毎フレーム書くので、アニメは輪郭の scale だけ (同じプロパティを取り合わない)。
+   付け直しは hud.js がリフローを強制で行う (setCountdown と同じ写法)。 */
+.dir-arc.pop .dir-ring { animation: dirPop .26s ease-out; }
+@keyframes dirPop { from { transform: translateX(-50%) scale(1.22); }
+                    to   { transform: translateX(-50%) scale(1); } }
+/* 撃った人の札 (回 48 / I30 の 3 周目): 弧に付いて回る小さな #N 札。
+   "どの方向から" だけでなく "誰が" も同時に読める。弧の容器 (全画面の
+   回転) の内側なので弧と一緒に回り、文字の直立は hud.js が逆回転
+   (rotate(-a)) を書くので保たれる (transform を取り合わないので
+   margin-left で中央揃えにしている)。紺の地 + 赤橙の縁 (ART: 敵)。 */
+.dir-tag { position: absolute; left: 50%; top: 156px; width: 30px; margin-left: -15px;
+  text-align: center; font-size: 13px; font-weight: 700; letter-spacing: 1px;
+  color: var(--redorange); background: rgba(27,36,48,0.78);
+  border: 1px solid rgba(228,87,46,0.65); border-radius: 8px; padding: 1px 0;
+  text-shadow: 0 0 6px rgba(228,87,46,.5); }
+
+/* ダッシュ演出の速度線 (回 22 → 62: 2 周目): 画面の中心から端へ向かう放射状の橙の線。
+   mask で中心を抜いて "端だけが速い" 読み出す。opacity (0〜0.5) と
+   scale (1.000〜1.220、fx の減衰に合わせて外へ広がる) は hud.js が書く —
+   "線が外へ流れて通り抜ける" 読み。色は橙 (ART)。線は細く、ダッシュ 0.22s と
+   しっぽでしか出ないので視覚のノイズにならない。 */
+#dash-lines { position: absolute; inset: 0; opacity: 0; pointer-events: none;
+  background: repeating-conic-gradient(from 0deg at 50% 50%,
+    rgba(242,165,65,0) 0deg 4.4deg, rgba(242,165,65,0.55) 4.9deg 5.5deg, rgba(242,165,65,0) 6deg 10deg);
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 26%, #000 66%, transparent 96%);
+  mask-image: radial-gradient(circle at 50% 50%, transparent 26%, #000 66%, transparent 96%); }
+
+/* 数え (回 14): 画面中央の橙の数字。1 数字 1 回 "はじけて" 現れる */
+#countdown { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%);
+  font-size: 130px; font-weight: 900; color: var(--orange);
+  text-shadow: 0 0 44px rgba(242,165,65,.5), 0 4px 0 rgba(27,36,48,.85);
+  font-variant-numeric: tabular-nums; }
+#countdown.pop { animation: countPop .95s ease-out; }
+@keyframes countPop {
+  0%   { transform: translate(-50%,-50%) scale(1.8); opacity: 0; }
+  30%  { opacity: 1; }
+  100% { transform: translate(-50%,-50%) scale(1); opacity: 1; }
+}
+/* ラウンドラベル (回 55 / I13 2 周目): 数字の上に "ラウンド N"。砂色の小さな文字
+   (ART: 紺の地の注記は砂色)。数字より上で、数えの間に "どのラウンドか" を読む。 */
+#countdown-label { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%);
+  font-size: 22px; font-weight: 700; letter-spacing: 8px; color: var(--sand);
+  text-shadow: 0 0 12px rgba(27,36,48,.9), 0 2px 0 rgba(27,36,48,.85); }
+#countdown-label.pop { animation: labelPop .5s ease-out; }
+@keyframes labelPop {
+  0%   { opacity: 0; transform: translate(-50%,-50%) translateY(10px); }
+  100% { opacity: 1; transform: translate(-50%,-50%) translateY(0); }
+}
+/* "開始!" (回 55): 数え終わりに #countdown がはじけて現れ、少し経って溶ける。
+   時間は hud.js の goT (GO_TIME 0.7s) と同じ。forwards で透明度 0 で終わり、
+   hidden は update() が付ける (アニメ終了と要素の消去を一致させる)。 */
+#countdown.go { font-size: 84px; letter-spacing: 10px; animation: goPop .7s ease-out forwards; }
+@keyframes goPop {
+  0%   { transform: translate(-50%,-50%) scale(.55); opacity: 0; }
+  22%  { opacity: 1; }
+  55%  { transform: translate(-50%,-50%) scale(1.12); opacity: 1; }
+  100% { transform: translate(-50%,-50%) scale(1.3); opacity: 0; }
+}
+
+.hud-panel { position: absolute; background: rgba(27,36,48,.78); border: 1px solid rgba(62,92,118,.8);
+  border-radius: 6px; padding: 10px 14px; backdrop-filter: blur(2px); }
+/* 回 54 (I12 2 周目): 橙の角マーク。panel の輪郭が "戦術の枠" として読める。
+   対角の 2 角だけ (左上 / 右下)。4 角全部だと装飾が過剰になるため。 */
+.hud-panel::before, .hud-panel::after { content: ""; position: absolute; width: 9px; height: 9px; pointer-events: none; }
+.hud-panel::before { left: -1px; top: -1px; border-left: 2px solid rgba(242,165,65,.75);
+  border-top: 2px solid rgba(242,165,65,.75); border-top-left-radius: 6px; }
+.hud-panel::after { right: -1px; bottom: -1px; border-right: 2px solid rgba(242,165,65,.75);
+  border-bottom: 2px solid rgba(242,165,65,.75); border-bottom-right-radius: 6px; }
+
+#hud-bottom-left { left: 18px; bottom: 18px; min-width: 250px; }
+/* 回 13: HP は "ラベル + 帯 + 橙の数字" の 1 行。数字は紺の地の上に橙 (ART の決まり) */
+#hp-row { display: flex; align-items: center; gap: 8px; }
+#hp-label { font-size: 12px; font-weight: 700; letter-spacing: 1px; color: var(--orange); }
+#hp-bar-wrap { position: relative; flex: 1; height: 18px; background: rgba(62,92,118,.35);
+  border: 1px solid var(--bluegrey); border-radius: 4px; overflow: hidden; }
+/* 四分の刻み (回 82): 25 / 50 / 75 の所に紺の 1px の線。帯の上に重ねる
+   (幽霊帯と本体の帯は inset 0 の子なので z-index で其上へ)。"あと何で 1 目盛か" が読める。 */
+#hp-bar-wrap::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 2;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px),
+    rgba(27,36,48,.55) calc(25% - 1px) 25%); }
+/* 体力少の脈動 (回 82): hp<=30 で紺の縁が赤橙に脈動。帯の色 (hud.js が橙→赤橙) と同期。 */
+#hp-bar-wrap.low { animation: hpLow 1s ease-in-out infinite; }
+@keyframes hpLow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(228,87,46,0); border-color: var(--bluegrey); }
+  50% { box-shadow: 0 0 8px 1px rgba(228,87,46,.55); border-color: var(--redorange); }
+}
+/* 幽霊帯 (回 54): 失った体力が赤橙で少し残ってから追いつく (hud.js が幅を書く)。
+   本体の帯は不透明な橙のグラデなので、其上に重なる "失った分" だけが赤橙で読める。 */
+#hp-ghost { position: absolute; inset: 0; width: 100%; background: rgba(228,87,46,.5); }
+#hp-bar { position: absolute; inset: 0; width: 100%; background: linear-gradient(90deg, #F2A541, #F7BE74);
+  transition: width .15s ease-out; }
+/* 回復の脈動 (回 45): 拾った瞬間に 帯そのものが 一度 明く。"+40" (heal-flash) は 数、
+   これは "体が 回復した" という 帯側の 読み。hp-bar に 他の animation は 無いので
+   .low (hp-bar-wrap の 縁) と 衝突しない。hud.js の flashHeal が .healed を 付け直す。 */
+#hp-bar.healed { animation: hpBarHeal .7s ease-out; }
+@keyframes hpBarHeal {
+  0% { filter: brightness(2.1) saturate(1.15); }
+  100% { filter: brightness(1); }
+}
+#hp-text { font-size: 16px; font-weight: 800; color: var(--orange); min-width: 3ch; text-align: right;
+  font-variant-numeric: tabular-nums; text-shadow: 0 0 6px rgba(242,165,65,.35); }
+/* 回復の表示 (回 29 / I27): 体力バーの上に "+40" を浮かせて消す。
+   既定は opacity 0 (アニメーション未実行でも見えない)。hud.js の flashHeal が
+   .pop を付け直してアニメを再開する (数えの pop と同じ写法)。 */
+#heal-flash { position: absolute; left: 16px; top: -14px; font-size: 19px; font-weight: 800;
+  color: var(--orange); text-shadow: 0 0 8px rgba(242,165,65,.8); opacity: 0; pointer-events: none; }
+#heal-flash.pop { animation: healpop 1s ease-out; }
+@keyframes healpop {
+  0% { opacity: 0; transform: translateY(8px); }
+  12% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-16px); }
+}
+#ability-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+#ability-icon { width: 26px; height: 26px; line-height: 26px; text-align: center; font-weight: 700;
+  color: var(--navy); background: var(--orange); border-radius: 4px; font-size: 15px; }
+#ability-label { font-size: 13px; color: rgba(242,165,65,.72); }
+#ability-cd-wrap { flex: 1; height: 6px; background: rgba(62,92,118,.35); border-radius: 3px; overflow: hidden; }
+#ability-cd { height: 100%; width: 100%; background: var(--orange); }
+#ability-row.cooling #ability-icon { background: var(--bluegrey); color: var(--sand); }
+#ability-row.cooling #ability-cd { background: var(--bluegrey); }
+/* 待ち時間の数字 (回 22 → 62: 2 周目)。帯の右に橙の秒数。紺の地に橙の文字 (ART)。
+   回 62: 最後の 5 秒は小数 1 位 ("4.7") で出す — タイミングを測れる。
+   min-width を 2.5ch → 3.5ch にして "12" と "4.7" で帯の位置が揺れないように */
+#ability-cd-text { font-size: 13px; font-weight: 700; color: var(--orange); min-width: 3.5ch;
+  text-align: right; font-variant-numeric: tabular-nums; text-shadow: 0 0 6px rgba(242,165,65,.35); }
+/* 準備完了のパルス (回 62 / I20 2 周目): クールダウンが終わった瞬間に
+   アイコンから橙の輪が 1 回広がる + 少しだけ大きくなって戻る。
+   hud.js が "ready" クラスを外して→リフロー→付け直して毎回再開する
+   (数えの pop と同じ写法)。色は橙 (ART: 自分の側の強調)。 */
+#ability-row.ready #ability-icon { animation: abilityReady .7s ease-out; }
+@keyframes abilityReady {
+  0%   { box-shadow: 0 0 0 0 rgba(242,165,65,.75); transform: scale(1); }
+  30%  { transform: scale(1.16); }
+  100% { box-shadow: 0 0 0 13px rgba(242,165,65,0); transform: scale(1); }
+}
+
+#hud-bottom-right { right: 18px; bottom: 18px; text-align: right; min-width: 170px; }
+#ammo-text { font-size: 34px; font-weight: 800; color: var(--orange); line-height: 1;
+  text-shadow: 0 0 8px rgba(242,165,65,.35); font-variant-numeric: tabular-nums; }
+#ammo-text #ammo-mag.low { color: var(--redorange); }
+.ammo-sep { font-size: 20px; color: var(--bluegrey); margin: 0 4px; }
+#ammo-reserve { font-size: 20px; color: var(--orange); opacity: .8; }
+/* 弾倉の刻み (回 54): 30 本 = 弾倉容量。点灯 = 残り弾。弾 5 以下で赤橙 (数字の low と同期)。 */
+#ammo-ticks { display: flex; gap: 1px; justify-content: flex-end; align-items: flex-end; margin-top: 6px; }
+#ammo-ticks .tick { width: 2px; height: 9px; border-radius: 1px; background: rgba(62,92,118,.45); }
+/* 10 発ごとの目盛 (回 82): 1 / 11 / 21 番目の刻みを高く。30 本の並みの中で
+   "10 発ずつ" の数えが読める (align-items: flex-end で下揃え)。 */
+#ammo-ticks .tick:nth-child(10n+1) { height: 13px; }
+#ammo-ticks .tick.on { background: var(--orange); box-shadow: 0 0 4px rgba(242,165,65,.45); }
+#ammo-ticks.low .tick.on { background: var(--redorange); box-shadow: 0 0 4px rgba(228,87,46,.5); }
+/* 予備の帯 (回 82): 予備 90 に対する残りの薄橙。刻み (弾倉) とは別の "資源の量"。 */
+#ammo-reserve-wrap { height: 3px; margin-top: 5px; background: rgba(62,92,118,.35); border-radius: 2px; overflow: hidden; }
+#ammo-reserve-bar { height: 100%; width: 100%; background: rgba(242,165,65,.55); transition: width .2s ease-out; }
+#ammo-label { font-size: 11px; color: rgba(242,165,65,.72); margin-top: 4px; letter-spacing: 2px; }
+/* 弾 0 の表示 (回 9): 赤橙で点滅。予備が 0 なら "弾なし" が同じ場所に出る */
+#ammo-empty { font-size: 12px; font-weight: 700; letter-spacing: 2px; color: var(--redorange);
+  margin-top: 4px; animation: blink 0.9s ease-in-out infinite; }
+#reload-bar-wrap { margin-top: 6px; height: 5px; background: rgba(62,92,118,.35); border-radius: 3px; overflow: hidden; }
+#reload-bar { height: 100%; width: 0%; background: var(--sand); }
+
+#hud-top-center { left: 50%; top: 14px; transform: translateX(-50%); text-align: center; padding: 8px 22px; }
+/* ラウンドの番号 (回 82): タイマーの上に小さな橙。"残り時間" の上で "何周目か" も読める。 */
+#round-label { font-size: 10px; font-weight: 700; letter-spacing: 3px; color: rgba(242,165,65,.7);
+  margin-bottom: 2px; font-variant-numeric: tabular-nums; }
+#timer-text { font-size: 30px; font-weight: 800; color: var(--orange); font-variant-numeric: tabular-nums; line-height: 1.1; }
+#timer-text.urgent { color: var(--redorange); }
+/* ラウンドの進み (回 54): timeLeft/100 の帯。橙、残り 15 秒以下で赤橙 (数字と同期)。 */
+#timer-bar-wrap { margin-top: 6px; height: 3px; background: rgba(62,92,118,.35); border-radius: 2px; overflow: hidden; }
+#timer-bar { height: 100%; width: 100%; background: var(--orange); }
+#timer-bar-wrap.urgent #timer-bar { background: var(--redorange); }
+#score-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 12px; color: var(--sand); }
+/* 回 13: 両軍のラベルは色で分ける (ART: 敵 = 赤橙) */
+.score-side.you { color: var(--orange); font-weight: 700; }
+.score-side.bots { color: var(--redorange); font-weight: 700; }
+.score-dash { color: var(--bluegrey); }
+#score-pips-player, #score-pips-bots { display: flex; gap: 4px; }
+.pip { width: 10px; height: 10px; border-radius: 2px; background: rgba(62,92,118,.5); }
+.pip.won-player { background: var(--orange); box-shadow: 0 0 5px rgba(242,165,65,.7); }
+.pip.won-bots { background: var(--redorange); box-shadow: 0 0 5px rgba(228,87,46,.7); }
+
+#hud-top-right { position: absolute; right: 18px; top: 14px; }
+/* 地図の枠にも同じ橙の角マーク (回 54)。panel と同じ出し方で "HUD の枠" を揃える。 */
+#hud-top-right::before, #hud-top-right::after { content: ""; position: absolute; width: 10px; height: 10px; pointer-events: none; }
+#hud-top-right::before { left: -1px; top: -1px; border-left: 2px solid rgba(242,165,65,.75);
+  border-top: 2px solid rgba(242,165,65,.75); border-top-left-radius: 6px; }
+#hud-top-right::after { right: -1px; bottom: -1px; border-right: 2px solid rgba(242,165,65,.75);
+  border-bottom: 2px solid rgba(242,165,65,.75); border-bottom-right-radius: 6px; }
+#minimap { background: rgba(27,36,48,.72); border: 1px solid rgba(62,92,118,.8); border-radius: 6px;
+  /* 回 82: 内側の陰 (vignette)。地図の端が紺に溶けて "枠の中の地図" として読める。 */
+  box-shadow: inset 0 0 16px rgba(27,36,48,.5), 0 0 0 1px rgba(27,36,48,.5), 0 2px 10px rgba(27,36,48,.45); }
+
+/* 回 13: 生存数は上部パネルの 1 行 (浮いたパネルを減らして読みやすく)。
+   回 54: ラベルは橙 (ART: 紺の地に橙の文字)。数だけ赤橙 (敵 = 赤橙)。 */
+#bots-alive { margin-top: 5px; font-size: 12px; color: rgba(242,165,65,.72); letter-spacing: 1px; }
+#bots-alive-count { color: var(--redorange); font-weight: 700; }
+
+/* ---------- Screens ---------- */
+.screen { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at center, rgba(27,36,48,.55) 0%, rgba(27,36,48,.88) 100%);
+  z-index: 10; }
+#title-box, #roundend-box, #gameover-box, #pause-box { text-align: center; }
+
+/* タイトル画面 (回 28): 背景は "マップの上をゆっくり回るカメラ" (titlecam.js)。
+   重ねは文字のまわりだけ紺で沈めて、画面の四辺はマップを見せる。
+   (.screen の既定より透明にする。読みやすさは #title-box の光輪と
+   #title-help のパネルが担うので、全体を暗くする必要はない) */
+#title-screen { background: radial-gradient(ellipse at 50% 42%,
+  rgba(27,36,48,.10) 0%, rgba(27,36,48,.40) 58%, rgba(27,36,48,.82) 100%); }
+
+/* ---------- マップを選ぶ画面 (G24) ---------- */
+/* 背景はタイトルと同じ "マップの上を回るカメラを見せる" 重ね。
+   枠は 4 つ横並び。選んでいる枠は橙の枠 + 少し浮く (.sel は main.js が付ける)。
+   まだ無いマップは .soon で薄くして "準備中" の札を重ねる (選べない)。 */
+#mapselect-screen { background: radial-gradient(ellipse at 50% 42%,
+  rgba(27,36,48,.18) 0%, rgba(27,36,48,.52) 58%, rgba(27,36,48,.86) 100%); }
+#mapselect-box { position: relative; z-index: 1; text-align: center; padding: 22px 30px 26px; animation: boxIn .4s ease-out; }
+#mapselect-box::before { content: ""; position: absolute; inset: -20px -70px; z-index: -1;
+  background: radial-gradient(ellipse at 50% 46%,
+    rgba(27,36,48,.78) 0%, rgba(27,36,48,.5) 50%, rgba(27,36,48,0) 76%); }
+#mapselect-title { font-size: 28px; letter-spacing: .14em; color: var(--sand);
+  text-shadow: 0 2px 10px rgba(13,19,28,.9); animation: riseIn .45s ease-out; }
+#mapselect-cards { display: flex; gap: 14px; justify-content: center; align-items: stretch;
+  margin-top: 18px; flex-wrap: wrap; }
+.map-card { position: relative; width: 212px; padding: 8px 8px 10px; text-align: left;
+  background: rgba(27,36,48,.74); border: 2px solid rgba(62,92,118,.55); border-radius: 10px;
+  cursor: pointer; animation: riseIn .4s ease-out backwards;
+  transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease; }
+.map-card:nth-child(1) { animation-delay: .05s; }
+.map-card:nth-child(2) { animation-delay: .11s; }
+.map-card:nth-child(3) { animation-delay: .17s; }
+.map-card:nth-child(4) { animation-delay: .23s; }
+.map-card:hover { border-color: rgba(242,165,65,.55); }
+/* 選んでいる枠: 橙の枠 + 光 + 少し浮く (RULES: "はっきり分かる")。
+   回 83 (G24 2 周目): scale を足して "今これ" を 1 歩 目立たせる。 */
+.map-card.sel { border-color: var(--orange);
+  box-shadow: 0 0 16px rgba(242,165,65,.4), 0 6px 18px rgba(13,19,28,.6);
+  transform: translateY(-4px) scale(1.03); }
+.map-card.sel .map-num { background: var(--orange); color: var(--navy); }
+/* 回 83: 選択が 動いた時 の 一瞬の 輪 (Ring)。.sel が 付いた瞬間に 1 回だけ
+   走る (クラスが 付け直されるので 毎回 再生)。枠の transform に 干渉しない
+   よう ::after の scale に 分離 (denyShake と 競合せせない)。 */
+.map-card.sel::after { content: ""; position: absolute; inset: -3px; border-radius: 12px;
+  border: 2px solid rgba(242,165,65,.85); pointer-events: none;
+  animation: selRing .5s ease-out forwards; }
+@keyframes selRing {
+  from { opacity: .9; transform: scale(1); }
+  to { opacity: 0; transform: scale(1.07); }
+}
+/* 回 83: "始める" の 札。選んでいる枠に だけ 出る (CSS のみ: .sel の 付け外しで
+   切り替わる。JS を 増やさない)。準備中の 枠には 出ない (.soon は .sel にならない)。 */
+.map-go { position: absolute; top: 12px; right: 12px; display: none;
+  padding: 3px 10px; font-size: 11px; font-weight: 700; letter-spacing: .08em;
+  border-radius: 999px; background: var(--orange); color: var(--navy);
+  box-shadow: 0 2px 8px rgba(13,19,28,.55); }
+.map-card.sel .map-go { display: block; animation: riseIn .3s ease-out; }
+/* 回 83: 選べる 枠の hover は 少し 浮く (選択の 予感)。.sel と 二重に ならさない。 */
+.map-card:not(.soon):not(.sel):hover { transform: translateY(-2px); }
+.map-thumb { display: block; width: 100%; height: auto; border-radius: 6px;
+  background: var(--navy); }
+.map-num { position: absolute; top: 14px; left: 14px; width: 22px; height: 22px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 700; border-radius: 50%;
+  background: rgba(13,19,28,.85); color: var(--sand); border: 1px solid rgba(62,92,118,.6); }
+.map-name { margin-top: 8px; font-size: 17px; color: var(--sand); letter-spacing: .06em; }
+.map-sub { margin-top: 2px; font-size: 11.5px; color: rgba(201,194,176,.62); }
+/* まだ無いマップ: 薄くして "準備中" の札を重ねる (選べない)。
+   回 83: .45 → .55。薄すぎると 名前が 読めなかった (詳細の 1 行で 補うが、
+   枠の 名前も 読めるように)。 */
+.map-card.soon { opacity: .55; cursor: not-allowed; }
+.map-card.soon:hover { border-color: rgba(62,92,118,.55); }
+.map-soon { position: absolute; inset: 8px 8px 10px; display: flex; align-items: center;
+  justify-content: center; font-size: 19px; letter-spacing: .3em; text-indent: .3em;
+  color: var(--sand); background: rgba(13,19,28,.5); border-radius: 6px; }
+/* "選べない" を CLICK した時のしん (一瞬だけ。animationend で main.js が外す) */
+.map-card.deny { animation: denyShake .3s ease-out; }
+@keyframes denyShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+/* 回 83 (G24 2 周目): 選んでいる (または 载っている) マップの 1 行。
+   名前 + 状態の札。準備中の 枠は 薄くて 名前が 読みにくいので、
+   hover / 選択の 時に ここに 大きく 出す (main.js の setMapDetail)。 */
+#mapselect-detail { margin-top: 14px; display: flex; gap: 10px; justify-content: center;
+  align-items: center; min-height: 24px;
+  animation: riseIn .45s ease-out .35s backwards; }
+#mapselect-detail .detail-name { font-size: 14px; letter-spacing: .08em;
+  color: var(--sand); text-shadow: 0 1px 6px rgba(13,19,28,.8); }
+#mapselect-detail .detail-state { padding: 2px 10px; border-radius: 999px; font-size: 11.5px;
+  letter-spacing: .1em; }
+#mapselect-detail .detail-state.open { color: var(--orange);
+  border: 1px solid rgba(242,165,65,.65); }
+#mapselect-detail .detail-state.soon { color: var(--bluegrey);
+  border: 1px solid rgba(62,92,118,.8); }
+#mapselect-help { margin-top: 12px; font-size: 13px; letter-spacing: .04em;
+  color: rgba(201,194,176,.72); animation: riseIn .45s ease-out .4s backwards; }
+@media (max-width: 900px) {
+  .map-card { width: 44%; min-width: 180px; }
+}
+@media (max-width: 480px) {
+  #mapselect-title { font-size: 22px; }
+  .map-card { width: 100%; }
+}
+/* 背景の足場 (回 68 / I26 2 周目): 3D の canvas が 1 コマも描く前に初ペイントで
+   描かれる 2D の夕港 (index.html の inline script)。3D の初フレームが揃ったら
+   body.gl-ready (main.js が load の同期描画のあとに付ける) でフェードアウトする。
+   "タイトルが紺一色" をどのタイミングのスクリーンショットでもなくすための層。 */
+#title-bg { position: absolute; inset: 0; width: 100%; height: 100%;
+  opacity: 1; transition: opacity .9s ease .15s; z-index: 0; pointer-events: none; }
+body.gl-ready #title-bg { opacity: 0; }
+#title-box { position: relative; z-index: 1; padding: 26px 54px 30px; }
+/* 文字の後ろの光輪 (紺)。マップの上でも文字が読めるようにする */
+#title-box::before { content: ""; position: absolute; inset: -26px -80px; z-index: -1;
+  background: radial-gradient(ellipse at 50% 46%,
+    rgba(27,36,48,.80) 0%, rgba(27,36,48,.52) 50%, rgba(27,36,48,0) 76%); }
+/* 熾火の火花 (回 68): 名前のまわりをのぼる橙の点 (IDENTITY の "絶やさない火")。
+   一回の入りアニメではなく連続ループなので、どのタイミングで撮っても
+   "のぼっている途中" か "消えている" のどちらかのphaseにある (途中の絵を見せない)。 */
+#title-box .ember { position: absolute; width: 3px; height: 3px; border-radius: 50%;
+  background: var(--orange); box-shadow: 0 0 6px rgba(242,165,65,.8);
+  opacity: 0; pointer-events: none; animation: emberRise 5.5s linear infinite; }
+#title-box .e1 { left: 16%; top: 46%; --ex: 10px; animation-duration: 5.2s; animation-delay: 0s; }
+#title-box .e2 { left: 30%; top: 30%; --ex: -8px; animation-duration: 6.4s; animation-delay: 1.1s; }
+#title-box .e3 { left: 44%; top: 52%; --ex: 14px; animation-duration: 4.8s; animation-delay: 2.3s; }
+#title-box .e4 { left: 58%; top: 34%; --ex: -12px; animation-duration: 6.8s; animation-delay: 0.7s; }
+#title-box .e5 { left: 72%; top: 48%; --ex: 8px; animation-duration: 5.6s; animation-delay: 3.1s; }
+#title-box .e6 { left: 86%; top: 38%; --ex: -6px; animation-duration: 6.1s; animation-delay: 1.9s; }
+@keyframes emberRise {
+  0%   { opacity: 0; transform: translate3d(0, 14px, 0) scale(.5); }
+  14%  { opacity: .5; }
+  55%  { opacity: .3; }
+  100% { opacity: 0; transform: translate3d(var(--ex, 8px), -64px, 0) scale(1); } }
+
+/* ゲームの名前 (回 28): 砂色 → 橙 → 赤橙 の縦グラデ + 熾火的な光。
+   background-clip:text が使えない環境では @supports の外 (地の橙) に戻る。
+   color:transparent だけだと "名前が見えなくなる" のでフォールバックが必須。 */
+#title-name { font-size: 92px; font-weight: 900; letter-spacing: 18px; line-height: 1.05;
+  color: var(--orange);
+  text-shadow: 0 0 30px rgba(242,165,65,.45), 0 4px 0 rgba(27,36,48,.9);
+  animation: emberGlow 3.6s ease-in-out infinite; }
+/* 1 文字ずつの span (回 44 / I26 3 周目): 名前は main.js が letterPlan (titletext.js)
+   から 1 文字ずつ span (.tl) で包む。入りは 1 文字ずつ遅らせて "左から並んで
+   立ち上がる"。inline のままにする (inline-block にすると letter-spacing が
+   変わらないと疑う場所が増える)。inline は transform が動かないので、入りは
+   opacity + blur だけ (立ち上りの代わりに "現れる")。
+   backwards 付きなので delay の間は from の状態 (透明) で、初ペイントから
+   "途中" ではなく "並びの途中" が見える。 */
+#title-name .tl { animation: tlIn .6s ease-out backwards;
+  animation-delay: calc(var(--i, 0) * 45ms); }
+#title-echo .tl { animation: tlIn .6s ease-out backwards;
+  animation-delay: calc(var(--i, 0) * 45ms + 90ms); }
+@keyframes tlIn {
+  from { opacity: 0; filter: blur(6px); }
+  to   { opacity: 1; filter: blur(0); } }
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  #title-name {
+    text-shadow: none;
+    filter: drop-shadow(0 0 20px rgba(242,165,65,.42)) drop-shadow(0 4px 0 rgba(27,36,48,.85));
+    animation: emberGlowF 3.6s ease-in-out infinite; }
+  #title-name .tl {
+    /* 2 枚の背景 (回 68): 下の層が名前のグラデ、上の層が横に流れる砂色の
+       光の帯 (nameSweep)。両方とも background-clip:text で字に掛かる。
+       回 44: グラデと帯を "1 文字ずつ" の span に移した。帯の delay を
+       1 文字ずつずらす (--i * 110ms) と、帯が "名前の下を横切る波" になる
+       (塊で流れる従来より "文字の上を巡る光" の読み)。 */
+    background:
+      linear-gradient(100deg, rgba(201,194,176,0) 42%, rgba(201,194,176,.5) 50%, rgba(201,194,176,0) 58%),
+      linear-gradient(180deg, var(--sand) 0%, var(--orange) 58%, var(--redorange) 100%);
+    background-size: 240% 100%, 100% 100%;
+    background-position: 130% 0, 0 0;
+    background-repeat: no-repeat, no-repeat;
+    -webkit-background-clip: text; background-clip: text;
+    color: transparent;
+    animation: tlIn .6s ease-out backwards, nameSweep 7.5s ease-in-out infinite;
+    animation-delay: calc(var(--i, 0) * 45ms), calc(var(--i, 0) * 110ms); }
+}
+/* 光の帯 (回 68): 7.5 秒のうちの最初の ~2.9 秒で字の上を一度横切り、
+   残りは静止 (従来どおりのグラデ)。連続アニメなので画面のタイミングに
+   依存しない (帯が途中でも "流れる光" として読める)。 */
+@keyframes nameSweep {
+  0%   { background-position: 130% 0, 0 0; }
+  38%  { background-position: -130% 0, 0 0; }
+  100% { background-position: -130% 0, 0 0; } }
+/* 光の呼吸: "熾火のように、小さくbut絶やさない火" (IDENTITY) のゆっくりした明滅 */
+@keyframes emberGlow {
+  0%, 100% { text-shadow: 0 0 22px rgba(242,165,65,.35), 0 4px 0 rgba(27,36,48,.9); }
+  50%      { text-shadow: 0 0 38px rgba(242,165,65,.60), 0 4px 0 rgba(27,36,48,.9); } }
+@keyframes emberGlowF {
+  0%, 100% { filter: drop-shadow(0 0 16px rgba(242,165,65,.32)) drop-shadow(0 4px 0 rgba(27,36,48,.85)); }
+  50%      { filter: drop-shadow(0 0 30px rgba(242,165,65,.55)) drop-shadow(0 4px 0 rgba(27,36,48,.85)); } }
+
+/* 水面の映り込み (回 68): 名前の反転した薄い複製。mask で画面下方向へ消す
+   (反転後は local の上端が画面の下端になる)。読み上げは aria-hidden。 */
+#title-echo {
+  font-size: 92px; font-weight: 900; letter-spacing: 18px; line-height: .82;
+  color: var(--orange); opacity: .20; margin-top: -8px;
+  transform: scaleY(-1);
+  /* 回 44: 少しだけ滲ませて "水面の映り込み" の読みを強くする (輪郭が
+     鋭いままだと "反転した文字" に見える)。br 1.2px は名前より十分薄い。 */
+  filter: blur(1.2px);
+  -webkit-mask-image: linear-gradient(to top, rgba(0,0,0,1) 18%, rgba(0,0,0,0) 76%);
+  mask-image: linear-gradient(to top, rgba(0,0,0,1) 18%, rgba(0,0,0,0) 76%);
+  pointer-events: none; user-select: none; }
+
+/* 名前のしたの切り分け線 (回 28): 橙 → 赤橙 → 橙 の細い帯 */
+#title-rule { width: 360px; height: 3px; margin: 10px auto 0;
+  background: linear-gradient(90deg, transparent, var(--orange) 16%, var(--redorange) 50%, var(--orange) 84%, transparent);
+  box-shadow: 0 0 10px rgba(242,165,65,.45); }
+
+/* 副題 (回 28): 左右に青灰の細い線をはやして "見出し" として読む */
+#title-sub { display: flex; align-items: center; justify-content: center; gap: 16px;
+  font-size: 20px; color: var(--sand); letter-spacing: 12px; margin-top: 12px; }
+#title-sub::before, #title-sub::after { content: ""; flex: 0 0 56px; height: 1px; }
+#title-sub::before { background: linear-gradient(90deg, transparent, var(--bluegrey)); }
+#title-sub::after { background: linear-gradient(90deg, var(--bluegrey), transparent); }
+
+/* 説明は紺の半透明のパネルに載せる (マップの上でも読める。HUD と同じ出し方) */
+#title-help { margin-top: 28px; font-size: 15px; line-height: 1.8; color: var(--sand);
+  background: rgba(27,36,48,.62); border: 1px solid rgba(62,92,118,.6); border-radius: 8px;
+  padding: 16px 30px 20px; backdrop-filter: blur(3px); }
+#title-help .keys { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 26px; margin: 18px auto;
+  width: fit-content; text-align: left; font-size: 13px; color: var(--bluegrey); }
+#title-help .keys b { color: var(--orange); font-weight: 700; margin-right: 6px; }
+#title-start { margin-top: 22px; font-size: 18px; color: var(--orange); animation: blink 1.4s ease-in-out infinite; }
+@keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+
+#roundend-result { font-size: 56px; font-weight: 900; letter-spacing: 6px; }
+#roundend-result.win { color: var(--orange); text-shadow: 0 0 24px rgba(242,165,65,.5); }
+#roundend-result.lose { color: var(--redorange); text-shadow: 0 0 24px rgba(228,87,46,.5); }
+/* どちらが取ったかの理由 (回 14): 時間切れ / 全部倒した / やられた */
+#roundend-reason { margin-top: 10px; font-size: 17px; color: var(--sand); letter-spacing: 3px; }
+/* 倒された表示 (回 72 / I30 の 2 周目): "誰に倒されたか" を章つきで出す。
+   章はボットと同じ "箱" の読み (頭=光る目の箱 / 胴=箱)。色は赤橙 (ART: 敵)。
+   現れるアニメは roundend の他の行と同じ riseIn (delay は理由の代わり 0.1s)。 */
+#roundend-killer { display: flex; align-items: center; justify-content: center; gap: 14px;
+  margin-top: 12px; animation: riseIn .45s ease-out .1s backwards; }
+#roundend-killer-glyph { position: relative; width: 30px; height: 40px; flex: none; }
+.rk-head { position: absolute; left: 50%; top: 0; transform: translateX(-50%);
+  width: 20px; height: 13px; border: 2px solid var(--redorange); border-radius: 2px;
+  box-shadow: 0 0 8px rgba(228,87,46,.5); }
+.rk-head::before, .rk-head::after { content: ""; position: absolute; top: 2.5px;
+  width: 4px; height: 4px; border-radius: 50%; background: var(--redorange);
+  box-shadow: 0 0 5px var(--redorange); }
+.rk-head::before { left: 2px; } .rk-head::after { right: 2px; }
+.rk-body { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%);
+  width: 26px; height: 18px; border: 2px solid var(--redorange); border-radius: 3px;
+  opacity: .85; }
+#roundend-killer-side { text-align: left; }
+#roundend-killer-main { font-size: 22px; font-weight: 700; color: var(--redorange);
+  letter-spacing: 2px; text-shadow: 0 0 14px rgba(228,87,46,.35); }
+#roundend-killer-sub { font-size: 14px; color: var(--sand); letter-spacing: 2px;
+  margin-top: 3px; opacity: .85; }
+#roundend-score, #gameover-score { margin-top: 14px; font-size: 24px; color: var(--sand); font-variant-numeric: tabular-nums; }
+/* まとめ 1 行 (3 周目): スコアの下に "3 勝 2 敗 · ベストは R3 · 6 倒した"。
+   スコアより一段小さい砂色 (主役はでかい "YOU 5 — 3 BOTS" のまま)。 */
+#go-summary { margin-top: 6px; font-size: 15px; letter-spacing: 2px; color: var(--sand);
+  animation: riseIn .45s ease-out .16s backwards; }
+
+/* 入場のアニメ (回 55 / I13 2 周目): 画面が hidden から表示に変わるとき、
+   box と各行が "浮いて上がる"。CSS アニメーションは display: none → 表示で
+   必ず再開するので、JS でクラスを付け外ししなくてよい (.screen の .hidden が
+   display: none !important なので、重ねの切り替えだけで発火する)。
+   backwards + delay で "結果 → 理由 → スコア → 待ち" の順に現れる。 */
+#roundend-box { animation: boxIn .4s ease-out; }
+#roundend-result { animation: riseIn .45s ease-out; }
+#roundend-reason { animation: riseIn .45s ease-out .1s backwards; }
+#roundend-score { animation: riseIn .45s ease-out .18s backwards; }
+#roundend-next { animation: riseIn .45s ease-out .26s backwards; }
+#gameover-box { animation: boxIn .4s ease-out; }
+#gameover-result { animation: riseIn .5s ease-out; }
+#gameover-score { animation: riseIn .45s ease-out .1s backwards; }
+#gameover-stats { animation: riseIn .45s ease-out .2s backwards; }
+@keyframes boxIn {
+  from { opacity: 0; transform: translateY(16px) scale(.97); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes riseIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* 次ラウンドまでの待ち (回 55 / I13 2 周目): ROUND_END_DELAY 秒で満たれる帯。
+   長さは main.js が flow.js の定数から animationDuration に書く
+   (CSS の既定 3.2s は定数と揃えておく)。表示は #roundend-next の riseIn に乗る。 */
+#roundend-next { margin-top: 24px; }
+#roundend-next-label { font-size: 13px; color: var(--sand); letter-spacing: 4px; opacity: .85; }
+#roundend-next-bar-wrap { margin: 8px auto 0; width: 280px; height: 6px;
+  background: rgba(62,92,118,.35); border: 1px solid var(--bluegrey); border-radius: 3px;
+  overflow: hidden; }
+#roundend-next-bar { width: 0%; height: 100%;
+  background: linear-gradient(90deg, var(--orange), var(--redorange));
+  animation: nextBar 3.2s linear forwards; }
+@keyframes nextBar { from { width: 0%; } to { width: 100%; } }
+
+#gameover-result { font-size: 64px; font-weight: 900; letter-spacing: 8px; }
+#gameover-result.win { color: var(--orange); text-shadow: 0 0 30px rgba(242,165,65,.55); }
+#gameover-result.lose { color: var(--redorange); text-shadow: 0 0 30px rgba(228,87,46,.55); }
+
+/* 成績 (回 38 / I36 → 回 78 の 2 周目): 倒した数・命中率・ラウンドごとの勝ち負け。
+   紺の半透明のパネルに砂色のラベル + 橙の数字 (HUD と同じ出し方 = ART)。
+   色はすべて var() の 5 色のみ (新しい色リテラル 0 個)。
+   2 周目: 倒した数は "章の並び" (roundend の "誰に倒されたか" の章と同じ箱の読み)、
+   命中率は "帯の長さ"、チップは "R1 勝 · 4 倒した" + 順に現れる。 */
+#gameover-stats { margin: 22px auto 0; width: fit-content; max-width: 82vw;
+  background: rgba(27,36,48,.62); border: 1px solid rgba(62,92,118,.6); border-radius: 8px;
+  padding: 14px 26px 16px; }
+#go-stats-row { display: flex; justify-content: center; gap: 40px; }
+.go-stat { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.go-stat-label { font-size: 12px; color: var(--sand); letter-spacing: 3px; }
+.go-stat-value { font-size: 30px; font-weight: 900; color: var(--orange);
+  font-variant-numeric: tabular-nums; letter-spacing: 1px;
+  text-shadow: 0 0 14px rgba(242,165,65,.4); }
+.go-stat-sub { font-size: 12px; color: var(--sand); letter-spacing: 2px;
+  font-variant-numeric: tabular-nums; opacity: .85; }
+/* 倒した数の章 (2 周目): 1 倒し 1 章。章は roundend-killer の章と同じ "箱" の読み
+   (頭 = 光る目の箱 / 胴 = 箱) を小さくしたもの。色は赤橙 (ART: 敵)。
+   現れるのは riseIn を --i (index) ごとの遅延で "左から順に" (チップと同じ読み)。 */
+#go-kills-glyphs { margin-top: 6px; display: flex; flex-wrap: wrap; justify-content: center;
+  align-items: flex-end; gap: 5px; max-width: 240px; min-height: 26px; }
+.go-kill { position: relative; width: 16px; height: 22px; flex: none;
+  animation: riseIn .3s ease-out backwards;
+  animation-delay: calc(var(--i, 0) * 45ms); }
+.gk-head { position: absolute; left: 50%; top: 0; transform: translateX(-50%);
+  width: 12px; height: 8px; border: 1.5px solid var(--redorange); border-radius: 2px;
+  box-shadow: 0 0 6px rgba(228,87,46,.5); }
+.gk-head::before, .gk-head::after { content: ""; position: absolute; top: 1.5px;
+  width: 2.5px; height: 2.5px; border-radius: 50%; background: var(--redorange);
+  box-shadow: 0 0 4px var(--redorange); }
+.gk-head::before { left: 1px; } .gk-head::after { right: 1px; }
+.gk-body { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%);
+  width: 15px; height: 11px; border: 1.5px solid var(--redorange); border-radius: 2px;
+  opacity: .85; }
+.go-kill-more { font-size: 13px; font-weight: 700; color: var(--sand);
+  letter-spacing: 1px; align-self: center; font-variant-numeric: tabular-nums;
+  animation: riseIn .3s ease-out backwards;
+  animation-delay: calc(var(--i, 0) * 45ms); }
+/* 命中率の帯 (2 周目): 長さが "当てた率"。帯は橙 (プレイヤーの達成)。
+   幅は main.js が書く (0% → 目標値のトランジションで "伸びる")。
+   軌道は roundend-next-bar-wrap と同じ紺灰。 */
+#go-acc-bar-wrap { margin-top: 8px; width: 150px; height: 6px;
+  background: rgba(62,92,118,.35); border: 1px solid var(--bluegrey); border-radius: 3px;
+  overflow: hidden; }
+#go-acc-bar { width: 0%; height: 100%;
+  background: linear-gradient(90deg, var(--orange), var(--redorange));
+  box-shadow: 0 0 8px rgba(242,165,65,.5);
+  transition: width .8s ease-out; }
+#go-acc-sub { margin-top: 5px; }
+/* 命中率の位 (3 周目): S/A/B/C の札を命中率の横に。橙 (プレイヤーの達成)。
+   1 発も撃たない時は空文字 → :empty で元素ごと隠す (gap の空白を作らない)。 */
+.go-rank { font-size: 22px; font-weight: 900; color: var(--orange); letter-spacing: 1px;
+  line-height: 1; text-shadow: 0 0 12px rgba(242,165,65,.45); }
+.go-rank:empty { display: none; }
+#go-rounds-label { margin-top: 14px; font-size: 12px; color: var(--sand); letter-spacing: 3px; }
+#gameover-rounds { margin-top: 8px; display: flex; flex-wrap: wrap; justify-content: center;
+  gap: 6px; max-width: 70vw; }
+/* ラウンドごとの勝ち負けのチップ: 勝ち = 橙 / 負け = 赤橙 (ART: 敵・危険 = 赤橙)。
+   2 周目: "R1 勝 · 4 倒した" まで乗る + riseIn を --i ごとに遅らせて順に現れる。 */
+.go-round { font-size: 13px; font-weight: 700; letter-spacing: 1px; padding: 3px 9px;
+  border-radius: 5px; border: 1px solid; font-variant-numeric: tabular-nums;
+  animation: riseIn .35s ease-out backwards;
+  animation-delay: calc(var(--i, 0) * 55ms); }
+.go-round.win { color: var(--orange); border-color: rgba(242,165,65,.55);
+  background: rgba(242,165,65,.10); }
+.go-round.lose { color: var(--redorange); border-color: rgba(228,87,46,.55);
+  background: rgba(228,87,46,.10); }
+/* ベストラウンド (3 周目): ★ 付きのチップに橙の縁と微光。
+   負けのチップでも "橙の光" はプレイヤーの達成の読み (勝敗の色は文言側のまま)。 */
+.go-round.best { border-color: var(--orange);
+  box-shadow: 0 0 10px rgba(242,165,65,.35); }
+#gameover-restart { margin-top: 26px; font-size: 17px; color: var(--orange);
+  animation: blink 1.4s ease-in-out infinite, riseIn .45s ease-out .3s backwards; }
+
+#pause-box { font-size: 24px; color: var(--sand); background: rgba(27,36,48,.8);
+  border: 1px solid var(--bluegrey); border-radius: 8px; padding: 22px 40px; }
+
+/* ---------- 窗口が小さい時 (回 30 / I28): HUD と画面重ねが崩れないようにする ---------- */
+/* 既定 (大きい窗口) の見た目は変えない。閾値は点検窗口 (1280×720) を超えないように置く。
+   崩れ方の順: 名前の幅 (~1030px) → 上部パネルと地図の重なり (~530px) →
+   下部パネルの衝突 (~460px)。各閾値で "ちょうど重なり始める幅" より少し手前で縮める。 */
+@media (max-width: 1024px){
+  #title-name { font-size: 64px; letter-spacing: 12px; }
+  #title-echo { font-size: 64px; letter-spacing: 12px; }
+  #title-rule { width: min(360px, 60vw); }
+}
+@media (max-width: 760px){
+  #title-name { font-size: 44px; letter-spacing: 8px; }
+  #title-echo { font-size: 44px; letter-spacing: 8px; }
+  #title-sub { font-size: 16px; letter-spacing: 8px; gap: 10px; }
+  #title-sub::before, #title-sub::after { flex: 0 0 32px; }
+  #title-help { font-size: 13px; padding: 12px 16px 14px; }
+  #title-help .keys { grid-template-columns: 1fr; margin: 12px auto; }
+  #hud-top-center { padding: 6px 12px; }
+  #timer-text { font-size: 22px; }
+  /* 成績のパネルも窗口に合わせて縮める (回 38 → 回 78) */
+  #gameover-stats { padding: 10px 16px 12px; }
+  #go-summary { font-size: 13px; letter-spacing: 1px; }
+  .go-rank { font-size: 18px; }
+  #go-kills-glyphs { max-width: 190px; }
+  #go-acc-bar-wrap { width: 120px; }
+  #go-stats-row { gap: 24px; }
+  .go-stat-value { font-size: 24px; }
+  /* 地図は canvas の属性サイズ (170) のまま CSS で表示だけ縮める。
+     hud.js の drawMinimap は .width (属性) を読むので描画は狂わない。 */
+  #minimap { width: 120px; height: 120px; }
+}
+@media (max-width: 560px){
+  #title-name { font-size: 32px; letter-spacing: 5px; }
+  #title-echo { font-size: 32px; letter-spacing: 5px; }
+  #title-box { padding: 16px 20px 18px; }
+  #hud-bottom-left { min-width: 0; left: 10px; bottom: 10px; padding: 8px 10px; }
+  #hud-bottom-right { min-width: 0; right: 10px; bottom: 10px; padding: 8px 10px; }
+  #ammo-text { font-size: 24px; }
+  #hud-top-right { right: 10px; top: 10px; }
+  #minimap { width: 96px; height: 96px; }
+  #hud-top-center { top: 10px; padding: 4px 8px; }
+  #score-row { font-size: 10px; gap: 4px; }
+  .pip { width: 8px; height: 8px; }
+  #countdown { font-size: 90px; }
+  #countdown.go { font-size: 56px; letter-spacing: 6px; }
+  #countdown-label { font-size: 16px; letter-spacing: 5px; top: 29%; }
+  #roundend-next-bar-wrap { width: 200px; }
+  #roundend-result { font-size: 40px; letter-spacing: 3px; }
+  #gameover-result { font-size: 44px; letter-spacing: 4px; }
+  #gameover-stats { padding: 8px 12px 10px; }
+  #go-summary { font-size: 12px; }
+  .go-rank { font-size: 16px; }
+  #go-stats-row { gap: 16px; }
+  .go-stat-value { font-size: 20px; }
+  #go-kills-glyphs { max-width: 150px; gap: 4px; }
+  .go-kill { width: 13px; height: 18px; }
+  .gk-head { width: 10px; height: 7px; }
+  .gk-body { width: 12px; height: 9px; }
+  #go-acc-bar-wrap { width: 100px; }
+  .go-round { font-size: 11px; padding: 2px 6px; }
+}
+/* 低い窗口 (横に長い): タイトルの縦積みが高さを溢めないように */
+@media (max-height: 620px){
+  #title-name { font-size: 56px; letter-spacing: 10px; }
+  #title-echo { font-size: 56px; letter-spacing: 10px; }
+  #title-help { margin-top: 14px; }
+  #title-help .keys { margin: 10px auto; }
+  #title-start { margin-top: 12px; }
+}

@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>糸車峠のツムギ</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #1E1A30;
+    font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Georgia", serif;
+    -webkit-user-select: none; user-select: none;
+    touch-action: none;
+  }
+  #game-container { position: fixed; inset: 0; }
+  #game-container canvas { display: block; }
+
+  /* ---------- HUD ---------- */
+  #hud {
+    position: fixed; top: 0; left: 0; right: 0;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    padding: 16px 20px; pointer-events: none; z-index: 10;
+    gap: 14px;
+  }
+  .hud-panel {
+    background: linear-gradient(165deg, rgba(51,80,110,0.92) 0%, rgba(45,38,66,0.92) 100%);
+    border: 1.5px solid rgba(232,194,90,0.55);
+    border-radius: 14px;
+    padding: 12px 18px;
+    color: #F2E8D8;
+    backdrop-filter: blur(5px);
+    box-shadow: 0 4px 20px rgba(20,16,34,0.55), inset 0 1px 0 rgba(242,232,216,0.14);
+  }
+  #hud-stage { display: flex; align-items: center; gap: 12px; min-width: 215px; }
+  .hud-wheel {
+    width: 30px; height: 30px; border-radius: 50%; flex: 0 0 auto;
+    background: repeating-conic-gradient(from 0deg, #E8C25A 0deg 10deg, transparent 10deg 60deg);
+    border: 2px solid #E8C25A;
+    box-shadow: 0 0 10px rgba(232,194,90,0.45), inset 0 0 0 3px rgba(51,80,110,0.9);
+  }
+  #hud-stage-label { font-size: 12px; letter-spacing: 0.26em; color: rgba(242,232,216,0.78); }
+  #hud-stage-name { font-size: 21px; font-weight: 700; color: #E8C25A; letter-spacing: 0.08em; text-shadow: 0 0 12px rgba(232,194,90,0.35); }
+  #hud-center { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 12px 24px; }
+  .hud-label { font-size: 11px; letter-spacing: 0.3em; color: rgba(242,232,216,0.72); }
+  #hud-hp { display: flex; gap: 8px; align-items: center; }
+  .ball {
+    width: 24px; height: 24px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #F2D98A, #E8C25A 55%, #9A7420);
+    box-shadow: 0 0 10px rgba(232, 194, 90, 0.85), inset 0 -3px 4px rgba(0,0,0,0.3);
+    display: inline-block;
+  }
+  .ball.empty {
+    background: radial-gradient(circle at 35% 30%, #3A3450, #241F38 70%);
+    box-shadow: inset 0 -3px 4px rgba(0,0,0,0.5);
+  }
+  #hud-whip { display: flex; align-items: center; gap: 8px; }
+  #hud-whip-pips .pip {
+    display: inline-block; width: 12px; height: 12px; border-radius: 50%;
+    background: rgba(242,232,216,0.16); border: 1.5px solid rgba(232,194,90,0.45);
+    margin-left: 3px; transition: background 0.15s ease;
+  }
+  #hud-whip-pips .pip.on { background: #E8C25A; box-shadow: 0 0 8px rgba(232,194,90,0.85); }
+  #hud-whip-pips .pip.strong { animation: pulse 0.7s ease-in-out infinite; border-color: #F2D98A; }
+  #hud-right { display: flex; flex-direction: column; gap: 7px; min-width: 205px; }
+  .hud-stat { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; font-size: 13px; letter-spacing: 0.06em; color: rgba(242,232,216,0.82); }
+  .hud-stat b { color: #E8C25A; font-size: 22px; font-weight: 700; text-shadow: 0 0 10px rgba(232,194,90,0.4); }
+  .hud-stat b.ready { color: #F2D98A; text-shadow: 0 0 10px rgba(232,194,90,0.8); }
+
+  /* ---------- Stage banner (stage start) ---------- */
+  #stage-banner {
+    position: fixed; top: 27%; left: 0; right: 0; z-index: 15;
+    display: flex; flex-direction: column; align-items: center; gap: 14px;
+    pointer-events: none; text-align: center; opacity: 0;
+  }
+  #stage-banner.show { animation: bannerIn 2.8s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+  .banner-thread { width: min(380px, 62vw); height: 2px; background: linear-gradient(to right, transparent, #E8C25A, transparent); }
+  .banner-stage { font-size: clamp(15px, 2.2vw, 22px); letter-spacing: 0.5em; color: #F2E8D8; text-shadow: 0 2px 12px rgba(0,0,0,0.65); }
+  .banner-name {
+    font-size: clamp(44px, 8vw, 88px);
+    font-weight: 700; letter-spacing: 0.14em; line-height: 1.2;
+    background: linear-gradient(to bottom, #F2D98A 0%, #E8C25A 45%, #E8843C 100%);
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: 0 6px 40px rgba(232,132,60,0.4);
+  }
+  @keyframes bannerIn {
+    0% { opacity: 0; transform: scale(0.86); }
+    10% { opacity: 1; transform: scale(1); }
+    80% { opacity: 1; transform: scale(1.01); }
+    100% { opacity: 0; transform: scale(1.05); }
+  }
+
+  /* ---------- Title ---------- */
+  #title {
+    position: fixed; inset: 0; z-index: 20;
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    background: linear-gradient(to bottom, rgba(30,26,48,0.38) 0%, rgba(30,26,48,0.08) 40%, rgba(30,26,48,0.42) 100%);
+    text-align: center; padding: 24px;
+    transition: opacity 0.5s ease;
+  }
+  #title.hidden { opacity: 0; pointer-events: none; }
+  #title h1 {
+    font-size: clamp(38px, 8vw, 84px);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    background: linear-gradient(to bottom, #F2D98A 0%, #E8C25A 45%, #C96A3C 100%);
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: 0 4px 30px rgba(232, 132, 60, 0.35);
+    line-height: 1.25;
+  }
+  #title .subtitle {
+    margin-top: 14px;
+    font-size: clamp(14px, 2.2vw, 20px);
+    color: #F2E8D8; letter-spacing: 0.12em;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.6);
+  }
+  #title .start {
+    margin-top: 42px;
+    font-size: clamp(16px, 2.6vw, 24px);
+    color: #E8C25A; letter-spacing: 0.2em; font-weight: 600;
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+  #title .controls {
+    margin-top: 26px; font-size: 13px; color: rgba(242, 232, 216, 0.8);
+    letter-spacing: 0.08em; line-height: 1.9;
+  }
+  #title .start-btn {
+    margin-top: 30px;
+    font-family: inherit;
+    font-size: clamp(16px, 2.6vw, 24px);
+    letter-spacing: 0.2em;
+    font-weight: 600;
+    color: #1E1A30;
+    background: linear-gradient(to bottom, #F2D98A, #E8C25A);
+    border: none;
+    border-radius: 999px;
+    padding: 14px 42px;
+    cursor: pointer;
+    box-shadow: 0 4px 24px rgba(232,194,90,0.45), inset 0 -2px 0 rgba(0,0,0,0.18);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  #title .start-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(232,194,90,0.6), inset 0 -2px 0 rgba(0,0,0,0.18); }
+  #title .start-btn:active { transform: translateY(1px); }
+  #title .thread {
+    width: min(420px, 70vw); height: 2px; margin-top: 26px;
+    background: linear-gradient(to right, transparent, #E8C25A, transparent);
+  }
+  @keyframes pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+
+  /* ---------- Game over ---------- */
+  #gameover {
+    position: fixed; inset: 0; z-index: 20;
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    background: radial-gradient(ellipse at center, rgba(30,26,48,0.35) 0%, rgba(20,16,34,0.82) 100%);
+    text-align: center; padding: 24px;
+    transition: opacity 0.5s ease;
+  }
+  #gameover.hidden { opacity: 0; pointer-events: none; }
+  #gameover h1 {
+    font-size: clamp(34px, 6.5vw, 64px);
+    color: #F2E8D8; letter-spacing: 0.14em;
+    text-shadow: 0 4px 24px rgba(0,0,0,0.7);
+  }
+  #gameover .sub {
+    margin-top: 12px; color: #C9A98A; letter-spacing: 0.12em; font-size: clamp(13px, 2vw, 18px);
+  }
+  #gameover .restart-btn {
+    margin-top: 30px;
+    font-family: inherit;
+    font-size: clamp(16px, 2.4vw, 22px);
+    letter-spacing: 0.2em;
+    font-weight: 600;
+    color: #1E1A30;
+    background: linear-gradient(to bottom, #F2D98A, #E8C25A);
+    border: none;
+    border-radius: 999px;
+    padding: 13px 40px;
+    cursor: pointer;
+    box-shadow: 0 4px 24px rgba(232,194,90,0.4), inset 0 -2px 0 rgba(0,0,0,0.18);
+    transition: transform 0.15s ease;
+  }
+  #gameover .restart-btn:hover { transform: translateY(-2px); }
+  #gameover .start {
+    margin-top: 40px; color: #E8C25A; letter-spacing: 0.2em; font-size: clamp(15px, 2.4vw, 22px);
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+
+  /* ---------- Stage clear ---------- */
+  #stageclear {
+    position: fixed; inset: 0; z-index: 20;
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    background: radial-gradient(ellipse at center, rgba(30,26,48,0.30) 0%, rgba(20,16,34,0.78) 100%);
+    text-align: center; padding: 24px;
+    transition: opacity 0.5s ease;
+  }
+  #stageclear.hidden { opacity: 0; pointer-events: none; }
+  #stageclear h1 {
+    font-size: clamp(40px, 7.5vw, 78px);
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    background: linear-gradient(to bottom, #F2D98A 0%, #E8C25A 45%, #E8843C 100%);
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: 0 6px 36px rgba(232,194,90,0.4);
+    line-height: 1.25;
+  }
+  #stageclear .sub {
+    margin-top: 14px; color: #F2E8D8; letter-spacing: 0.14em; font-size: clamp(14px, 2.2vw, 20px);
+    text-shadow: 0 2px 10px rgba(0,0,0,0.6);
+  }
+  #stageclear .clear-stats {
+    margin-top: 18px; color: #F2E8D8; letter-spacing: 0.12em; font-size: clamp(15px, 2.2vw, 22px);
+    text-shadow: 0 2px 10px rgba(0,0,0,0.6);
+  }
+  #stageclear .clear-stats b { color: #E8C25A; text-shadow: 0 0 12px rgba(232,194,90,0.5); }
+  #stageclear .clear-thread {
+    width: min(420px, 70vw); height: 2px; margin-top: 24px;
+    background: linear-gradient(to right, transparent, #E8C25A, transparent);
+  }
+  #stageclear .start {
+    margin-top: 34px; color: #E8C25A; letter-spacing: 0.2em; font-size: clamp(15px, 2.4vw, 22px);
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+
+  .hidden { opacity: 0 !important; pointer-events: none !important; }
+  #hud { transition: opacity 0.4s ease; }
+</style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="hud" class="hidden">
+    <div class="hud-panel" id="hud-stage">
+      <div class="hud-wheel"></div>
+      <div>
+        <div id="hud-stage-label">ステージ 1</div>
+        <div id="hud-stage-name">村の坂道</div>
+      </div>
+    </div>
+    <div class="hud-panel" id="hud-center">
+      <div class="hud-label">糸玉</div>
+      <div id="hud-hp"></div>
+      <div id="hud-whip"><span class="hud-label">鞭</span><span id="hud-whip-pips"></span></div>
+    </div>
+    <div class="hud-panel" id="hud-right">
+      <div class="hud-stat"><span>金の糸巻き</span><b id="hud-spools">0</b></div>
+      <div class="hud-stat"><span>倒した数</span><b id="hud-defeated">0</b></div>
+      <div class="hud-stat"><span>滑り</span><b id="hud-slide">OK</b></div>
+    </div>
+  </div>
+
+  <div id="stage-banner">
+    <div class="banner-thread"></div>
+    <div class="banner-stage">ステージ 1</div>
+    <div class="banner-name">村の坂道</div>
+    <div class="banner-thread"></div>
+  </div>
+
+  <div id="title">
+    <h1>糸車峠のツムギ</h1>
+    <p class="subtitle">夕方の山の峠を、旅の織り手ツムギが越えていく</p>
+    <div class="thread"></div>
+    <p class="start">Enter かクリックで始める</p>
+    <button id="start-btn" class="start-btn" type="button">始める</button>
+    <p class="controls">A D / ← → で走る ・ Space / W で跳ぶ (空中でもう 1 回)<br>J で糸の鞭 ・ K で滑る</p>
+  </div>
+
+  <div id="gameover" class="hidden">
+    <h1>糸が切れた…</h1>
+    <p class="sub">峠の道はまだ続く</p>
+    <p class="start">Enter かクリックでやり直す</p>
+    <button id="restart-btn" class="restart-btn" type="button">やり直す</button>
+  </div>
+
+  <div id="stageclear" class="hidden">
+    <h1>ステージ 1 クリア</h1>
+    <p class="sub">「村の坂道」を越えた — 峠の道はまだ続く</p>
+    <p class="clear-stats" id="stageclear-stats"></p>
+    <div class="clear-thread"></div>
+    <p class="start">Enter かクリックでやり直す</p>
+  </div>
+
+  <script type="importmap">
+  { "imports": {
+      "three": "./vendor/three/three.module.js",
+      "three/addons/": "./vendor/three/addons/"
+  } }
+  </script>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

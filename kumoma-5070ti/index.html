@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>雲間の灯台</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #2c4270; }
+  canvas { display: block; }
+  #ui { position: fixed; inset: 0; pointer-events: none; user-select: none;
+        font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
+        color: #ffcf87; }
+  .panelbox { background: rgba(24, 32, 58, 0.62); border: 1px solid rgba(255, 207, 135, 0.35);
+              border-radius: 10px; padding: 8px 14px; backdrop-filter: blur(2px); }
+  /* HUD (回 20): 命 (灯台の印と数)・お金・波/波の数・ステージ・速さ・準備の時間。
+     地は 5 色 (夜明けの青の暗い変奏 + 太陽金のふち) の半透明 panelbox。文字は読みやすい大きさ。 */
+  #hud { position: absolute; top: 12px; left: 12px; font-size: 16px; line-height: 1.5;
+         max-width: 62vw; }
+  #hud .row { display: flex; flex-wrap: wrap; gap: 2px 16px; align-items: baseline; }
+  #hud .row.sub { margin-top: 3px; font-size: 13px; opacity: 0.88; }
+  #hud .stat { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  #hud .val { color: #ffe9c4; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #hud .of { opacity: 0.72; font-size: 0.85em; }
+  #hud b { color: #ffe9c4; }
+  /* 灯台の印 (自作のしるし): 细まる brass の塔 + 夜明け青の欄 + 太陽金の光と 3 本の光の筋 */
+  #stLives .bcn { width: 15px; height: 19px; flex: none;
+                  filter: drop-shadow(0 0 4px rgba(255, 207, 135, 0.55)); }
+  /* 命が減った時、灯台の印と数が赤く光って 0.9 秒かけて戻る (ART: 命の表示が赤く光る・点滅の決まり) */
+  #stLives .val { transition: color 0.4s, text-shadow 0.4s; }
+  #stLives.hurt .val { color: #ffd9de;
+                       text-shadow: 0 0 12px rgba(242, 167, 179, 0.95), 0 0 4px rgba(226, 96, 110, 0.8); }
+  #stLives.hurt .bcn { filter: drop-shadow(0 0 7px rgba(226, 96, 110, 0.9)); }
+  /* 準備の時間: 数 + 細い帯 (20 秒 → 0 秒) */
+  #buildWrap { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+  #buildWrap .bar { width: 110px; height: 5px; border-radius: 3px;
+                    background: rgba(53, 80, 126, 0.55); overflow: hidden; flex: none; }
+  #buildFill { display: block; height: 100%; width: 100%; border-radius: 3px; background: #ffcf87; }
+  #buildWrap .tip { font-size: 12px; opacity: 0.75; }
+  /* 選んだ置き場と塔の情報 (種類・段・強くする値段・売る値段) */
+  #slots { position: absolute; top: 12px; right: 12px; font-size: 14px; text-align: right;
+           line-height: 1.6; min-width: 220px; }
+  #slotTitle { color: #ffe9c4; font-size: 15px; font-weight: 600; }
+  #slots .cant { opacity: 0.45; }
+  #slotNext { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255, 207, 135, 0.25);
+              font-size: 13px; opacity: 0.9; }
+  /* 塔の板 (回 21): 画面の下に 4 種の塔の印 (svg)・名前・値段・キー (1〜4) を並べる。
+     選んだ種は光るふち (sel)・お金が足りない塔は暗く (dim)。クリックで選べる。 */
+  #panel { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+           display: flex; gap: 10px; font-size: 14px; pointer-events: auto; }
+  .card { position: relative; min-width: 104px; padding: 8px 12px 7px; text-align: center; cursor: pointer; }
+  .card.sel { border-color: rgba(255, 207, 135, 0.95); box-shadow: 0 0 14px rgba(255, 207, 135, 0.35); }
+  .card .icon { display: block; width: 30px; height: 34px; margin: 0 auto 3px; }
+  .card .nm { font-size: 15px; color: #ffe9c4; white-space: nowrap; }
+  .card .cost { color: #ffcf87; font-variant-numeric: tabular-nums; }
+  .card .key { position: absolute; top: 5px; right: 6px; display: inline-flex; align-items: center; justify-content: center;
+               width: 18px; height: 18px; border: 1px solid rgba(255, 207, 135, 0.55); border-radius: 5px;
+               font-size: 12px; color: #ffe9c4; background: rgba(53, 80, 126, 0.55); }
+  .card.dim { opacity: 0.45; }
+  #msg { position: absolute; top: 26%; left: 50%; transform: translateX(-50%);
+         font-size: 30px; letter-spacing: 0.12em; text-shadow: 0 0 18px rgba(255, 207, 135, 0.55);
+         opacity: 0; transition: opacity 0.4s; white-space: nowrap; }
+  #msg.show { opacity: 1; }
+  .overlay { position: absolute; inset: 0; display: flex; flex-direction: column;
+             align-items: center; justify-content: center; text-align: center;
+             background: radial-gradient(ellipse at center, rgba(24,32,58,0.25), rgba(24,32,58,0.66)); }
+  .overlay h1 { font-size: 64px; margin: 0 0 10px; letter-spacing: 0.18em; color: #ffe9c4;
+                text-shadow: 0 0 26px rgba(255, 207, 135, 0.8), 0 2px 0 rgba(53, 80, 126, 0.9); }
+  .overlay .sub { font-size: 18px; color: #f2a7b3; letter-spacing: 0.2em; }
+  .overlay .hint { margin-top: 34px; font-size: 16px; color: #ffcf87; opacity: 0.9; }
+  .overlay .stats { margin-top: 18px; font-size: 17px; line-height: 1.8; color: #ffe9c4; }
+  .hidden { display: none !important; }
+  .beacon { width: 10px; height: 10px; border-radius: 50%; background: #ffcf87;
+            box-shadow: 0 0 24px 8px rgba(255, 207, 135, 0.75); margin-bottom: 18px; }
+</style>
+</head>
+<body>
+<div id="ui">
+  <div id="hud" class="panelbox hidden">
+    <div class="row">
+      <div class="stat" id="stLives" title="灯台の命">
+        <svg class="bcn" viewBox="0 0 16 20" aria-hidden="true">
+          <path d="M5.4 7.2 L10.6 7.2 L12.1 18.4 L3.9 18.4 Z" fill="#c98f3d"/>
+          <rect x="4.9" y="4.6" width="6.2" height="2.4" rx="0.7" fill="#35507e"/>
+          <circle cx="8" cy="3" r="2.1" fill="#ffcf87"/>
+          <path d="M8 0.3 V1.1 M2.4 3 H3.6 M12.4 3 H13.6" stroke="#ffcf87" stroke-width="0.9" stroke-linecap="round"/>
+        </svg>
+        <span class="val" id="vLives">20</span><span class="of">/<span id="vLivesMax">20</span></span>
+      </div>
+      <div class="stat">お金 <span class="val" id="vMoney">150</span></div>
+      <div class="stat">波 <span class="val" id="vWave">1</span><span class="of">/<span id="vWaveMax">8</span></span></div>
+      <div class="stat">ステージ <span class="val" id="vStage">1</span></div>
+      <div class="stat">速さ <span class="val" id="vSpeed">1×</span></div>
+    </div>
+    <div class="row sub">
+      <span id="buildWrap" class="hidden">準備 <span class="val" id="vBuild">20 秒</span><span class="bar"><span id="buildFill"></span></span> <span class="tip">N/Space で早く呼ぶ</span></span>
+      <span>倒した <span class="val" id="vKills">0</span></span>
+      <span>漏らした <span class="val" id="vLeaked">0</span></span>
+    </div>
+  </div>
+  <div id="slots" class="panelbox hidden">
+    <div id="slotTitle">置き場: なし</div>
+    <div id="slotBody"></div>
+    <div id="slotNext"></div>
+  </div>
+  <div id="panel" class="hidden">
+    <div class="card panelbox" data-type="1" title="火媒塔 — 速く撃つ・地上と空">
+      <svg class="icon" viewBox="0 0 32 36" aria-hidden="true">
+        <path d="M9 34 L14 23 M23 34 L18 23 M16 34 V23" stroke="#9aa7c4" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+        <rect x="11" y="14" width="10" height="9" rx="1.5" fill="#c98f3d"/>
+        <path d="M13 16 L7 10 M19 16 L25 10" stroke="#c98f3d" stroke-width="2.6" stroke-linecap="round"/>
+        <circle cx="6.4" cy="9.4" r="1.7" fill="#ffcf87"/>
+        <circle cx="25.6" cy="9.4" r="1.7" fill="#ffcf87"/>
+      </svg>
+      <div class="nm">火媒塔</div>
+      <div class="cost">50 金</div>
+      <div class="key">1</div>
+    </div>
+    <div class="card panelbox" data-type="2" title="花火塔 — 爆ぜる・地上のみ">
+      <svg class="icon" viewBox="0 0 32 36" aria-hidden="true">
+        <path d="M8 34 L10.5 25 H21.5 L24 34 Z" fill="#9aa7c4"/>
+        <path d="M12 25 C9.8 21 10.8 15.5 16 12.5 C21.2 15.5 22.2 21 20 25 Z" fill="#e8b7a6"/>
+        <rect x="13.4" y="10.2" width="5.2" height="3" rx="1" fill="#c98f3d"/>
+        <circle cx="16" cy="5.4" r="1.6" fill="#ffcf87"/>
+        <path d="M16 1.6 V3.2 M10.8 4.2 l1.3 1.1 M21.2 4.2 l-1.3 1.1" stroke="#ffcf87" stroke-width="1.3" stroke-linecap="round"/>
+      </svg>
+      <div class="nm">花火塔</div>
+      <div class="cost">75 金</div>
+      <div class="key">2</div>
+    </div>
+    <div class="card panelbox" data-type="3" title="霜つ切塔 — 遅くする">
+      <svg class="icon" viewBox="0 0 32 36" aria-hidden="true">
+        <path d="M9 34 L15 24 M23 34 L17 24 M16 34 V25" stroke="#c98f3d" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M16 5 L23 14.5 L16 24 L9 14.5 Z" fill="#bcd2ee"/>
+        <path d="M16 5 V24 M9 14.5 H23" stroke="#eef4fb" stroke-width="0.9" opacity="0.6"/>
+        <ellipse cx="16" cy="14.5" rx="13.5" ry="4.2" fill="none" stroke="#bcd2ee" stroke-width="1.2" opacity="0.55"/>
+      </svg>
+      <div class="nm">霜つ切塔</div>
+      <div class="cost">60 金</div>
+      <div class="key">3</div>
+    </div>
+    <div class="card panelbox" data-type="4" title="稲妻塔 — 跳ねる雷">
+      <svg class="icon" viewBox="0 0 32 36" aria-hidden="true">
+        <rect x="12.6" y="18" width="6.8" height="16" rx="1.2" fill="#24365a"/>
+        <ellipse cx="16" cy="16.5" rx="8.5" ry="3" fill="none" stroke="#c98f3d" stroke-width="2.2"/>
+        <path d="M18.5 2 L12 9.5 H16.2 L10.5 15" fill="none" stroke="#ffcf87" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div class="nm">稲妻塔</div>
+      <div class="cost">95 金</div>
+      <div class="key">4</div>
+    </div>
+  </div>
+  <div id="msg"></div>
+
+  <div id="title" class="overlay">
+    <div class="beacon"></div>
+    <h1>雲間の灯台</h1>
+    <div class="sub">くもまのとうだい</div>
+    <div class="hint">Enter か クリックで はじめる</div>
+  </div>
+
+  <div id="intro" class="overlay hidden">
+    <div class="beacon"></div>
+    <h1 id="introTitle" style="font-size:46px">ステージ 1</h1>
+    <div class="sub" id="introSub">雲間の灯台・波 8</div>
+    <div class="hint">Enter か クリックで はじめる</div>
+  </div>
+
+  <!-- ステージの終わりの表示 (回 22): 最後の波をやりぬけた時に出る。Enter か クリックで次のステージ -->
+  <div id="clear" class="overlay hidden">
+    <div class="beacon"></div>
+    <h1 id="clearTitle" style="font-size:46px">ステージ 1 やりぬけた</h1>
+    <div class="stats" id="clearStats"></div>
+    <div class="hint" id="clearHint">Enter か クリックで 次のステージへ</div>
+  </div>
+
+  <div id="over" class="overlay hidden">
+    <h1 id="overTitle">灯台の光が消えた</h1>
+    <div class="stats" id="overStats"></div>
+    <div class="hint">Enter か クリックで やり直し</div>
+  </div>
+
+  <div id="pause" class="overlay hidden">
+    <h1 style="font-size:40px">一時停止</h1>
+    <div class="hint">もう一度 Esc で もどる</div>
+  </div>
+</div>
+<script type="importmap">
+{ "imports": {
+    "three": "./vendor/three/three.module.js",
+    "three/addons/": "./vendor/three/addons/"
+} }
+</script>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

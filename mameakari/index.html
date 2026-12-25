@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>まめあかりと五つの蔵</title>
+<link rel="stylesheet" href="./js/style.css">
+<script type="importmap">
+{ "imports": {
+    "three": "./vendor/three/three.module.js",
+    "three/addons/": "./vendor/three/addons/"
+} }
+</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+<!-- I26: 模型のしっごう (四隅を少し暗くして奥行きを見せる)。クリックは素通り -->
+<div id="vignette" aria-hidden="true"></div>
+
+<div id="ui">
+  <!-- タイトル -->
+  <div id="screen-title" class="screen">
+    <!-- I18: 題のロゴ (木の札 + まめあかりの(svg))。形は自分で考えた。
+         読み上げは #logo の aria-label が全題を持つ。 -->
+    <div id="logo" role="img" aria-label="まめあかりと五つの蔵">
+      <svg id="logo-hero" viewBox="0 0 120 150" width="120" height="150" aria-hidden="true">
+        <defs>
+          <radialGradient id="lg-glow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#ffd76a" stop-opacity="0.55"/>
+            <stop offset="55%" stop-color="#ffc860" stop-opacity="0.22"/>
+            <stop offset="100%" stop-color="#ffc860" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <!-- 灯りのハロー (I18 2周目: ゆっくり呼吸する。明滅ではない) -->
+        <circle class="lg-glow" cx="60" cy="22" r="22" fill="url(#lg-glow)"/>
+        <!-- 灯りの軸 -->
+        <rect x="56.5" y="28" width="7" height="18" rx="3" fill="#6b4a2a"/>
+        <!-- 灯り -->
+        <circle cx="60" cy="21" r="11" fill="#ffe27a" stroke="#c98f1e" stroke-width="3"/>
+        <!-- 豆のからだ (下の太い部分) の縁取りと本体 -->
+        <ellipse cx="60" cy="112" rx="41" ry="36" fill="#7a4d10"/>
+        <ellipse cx="60" cy="74" rx="35" ry="39" fill="#7a4d10"/>
+        <ellipse cx="60" cy="112" rx="36" ry="31" fill="#f5d998"/>
+        <ellipse cx="60" cy="74" rx="30" ry="34" fill="#f5d998"/>
+        <!-- 体のてかり (上側のやわらかい光) -->
+        <ellipse cx="52" cy="58" rx="12" ry="16" fill="#fff3cf" opacity="0.55"/>
+        <!-- ほっぺ -->
+        <ellipse cx="38" cy="86" rx="5.5" ry="3.5" fill="#f0a868" opacity="0.6"/>
+        <ellipse cx="82" cy="86" rx="5.5" ry="3.5" fill="#f0a868" opacity="0.6"/>
+        <!-- 大きな目 -->
+        <ellipse cx="48" cy="70" rx="8.5" ry="11" fill="#ffffff"/>
+        <ellipse cx="72" cy="70" rx="8.5" ry="11" fill="#ffffff"/>
+        <circle cx="50" cy="72" r="4.6" fill="#2a2a2a"/>
+        <circle cx="74" cy="72" r="4.6" fill="#2a2a2a"/>
+        <circle cx="52" cy="68" r="1.9" fill="#ffffff"/>
+        <circle cx="76" cy="68" r="1.9" fill="#ffffff"/>
+        <!-- 小さな口 -->
+        <ellipse cx="60" cy="92" rx="6" ry="4" fill="#8a5a30"/>
+      </svg>
+      <div id="title-plaque">
+        <span class="stud left" aria-hidden="true"></span>
+        <span class="stud right" aria-hidden="true"></span>
+        <div id="title-kicker">まめあかりと</div>
+        <h1 id="title-text">五つの蔵</h1>
+      </div>
+      <!-- I18 2周目: 五つの蔵の灯り (札の下のひもの 5 個。蔵ごとの色) -->
+      <div id="logo-lanterns" aria-hidden="true">
+        <span class="ll l1"></span>
+        <span class="ll l2"></span>
+        <span class="ll l3"></span>
+        <span class="ll l4"></span>
+        <span class="ll l5"></span>
+      </div>
+    </div>
+    <p class="sub">Enter か クリック で 蔵へ</p>
+    <button id="btn-start" class="round-btn">はじめる</button>
+    <button id="btn-to-select-title" class="round-btn ghost small" title="面の一覧">一覧へ</button>
+  </div>
+
+  <!-- 面の一覧 (I11): 蔵ごとに 4 面ずつ。星と、まだの面を見せる -->
+  <div id="screen-select" class="screen hidden">
+    <div id="select-head">
+      <h2>面のいちらん</h2>
+      <span id="select-progress"></span>
+      <button id="btn-select-back" class="round-btn ghost small">タイトルへ</button>
+    </div>
+    <p class="sub" id="select-hint">カードか Enter で、まだの面から はじめられる</p>
+    <div id="select-grid">
+      <div class="place-col p1">
+        <div class="place-head">苔の蔵 <span class="place-count" id="place-count-1"></span></div>
+        <button class="stage-card" id="btn-stage-1">
+          <span class="sc-num">1</span><span class="sc-name" id="sc-name-1">水と溶岩</span>
+          <span class="sc-stars" id="sc-stars-1">☆☆☆</span>
+        </button>
+        <button class="stage-card" id="btn-stage-2">
+          <span class="sc-num">2</span><span class="sc-name" id="sc-name-2">とける宝</span>
+          <span class="sc-stars" id="sc-stars-2">☆☆☆</span>
+        </button>
+        <button class="stage-card" id="btn-stage-3">
+          <span class="sc-num">3</span><span class="sc-name" id="sc-name-3">ふたつの宝棚</span>
+          <span class="sc-stars" id="sc-stars-3">☆☆☆</span>
+        </button>
+        <button class="stage-card" id="btn-stage-4">
+          <span class="sc-num">4</span><span class="sc-name" id="sc-name-4">みずできん止め</span>
+          <span class="sc-stars" id="sc-stars-4">☆☆☆</span>
+        </button>
+      </div>
+      <div class="place-col p2">
+        <div class="place-head">氷室の蔵 <span class="place-count" id="place-count-2"></span></div>
+        <button class="stage-card" id="btn-stage-5">
+          <span class="sc-num">5</span><span class="sc-name" id="sc-name-5">こおりの岩</span>
+          <span class="sc-stars" id="sc-stars-5">☆☆☆</span>
+        </button>
+        <button class="stage-card" id="btn-stage-6">
+          <span class="sc-num">6</span><span class="sc-name" id="sc-name-6">滑り台と岩</span>
+          <span class="sc-stars" id="sc-stars-6">☆☆☆</span>
+        </button>
+        <button class="stage-card" id="btn-stage-7">
+          <span class="sc-num">7</span><span class="sc-name" id="sc-name-7">ふたつの宝棚と岩</span>
+          <span class="sc-stars" id="sc-stars-7">☆☆☆</span>
+        </button>
+        <button class="stage-card" id="btn-stage-8">
+          <span class="sc-num">8</span><span class="sc-name" id="sc-name-8">みちをふさぐ岩</span>
+          <span class="sc-stars" id="sc-stars-8">☆☆☆</span>
+        </button>
+      </div>
+      <div class="place-col p3">
+        <div class="place-head">からくりの蔵 <span class="place-count" id="place-count-3"></span></div>
+        <button class="stage-card" id="btn-stage-9">
+          <span class="sc-num">9</span><span class="sc-name" id="sc-name-9">はじまりのいたずら者</span>
+          <span class="sc-stars" id="sc-stars-9">☆☆☆</span>
+        </button>
+        <button class="stage-card" id="btn-stage-10">
+          <span class="sc-num">10</span><span class="sc-name" id="sc-name-10">溶岩に落ちるいたずら者</span>
+          <span class="sc-stars" id="sc-stars-10">☆☆☆</span>
+        </button>
+        <button class="stage-card" id="btn-stage-11">
+          <span class="sc-num">11</span><span class="sc-name" id="sc-name-11">ふたりのいたずら者</span>
+          <span class="sc-stars" id="sc-stars-11">☆☆☆</span>
+        </button>
+        <button class="stage-card" id="btn-stage-12">
+          <span class="sc-num">12</span><span class="sc-name" id="sc-name-12">いたずら者の宴</span>
+          <span class="sc-stars" id="sc-stars-12">☆☆☆</span>
+        </button>
+      </div>
+      <div class="place-col p4">
+        <div class="place-head">砂時計の蔵 <span class="place-count" id="place-count-4"></span></div>
+        <button class="stage-card" id="btn-stage-13">
+          <span class="sc-num">13</span><span class="sc-name" id="sc-name-13">狭い口</span>
+          <span class="sc-stars" id="sc-stars-13">☆☆☆</span>
+        </button>
+        <button class="stage-card" id="btn-stage-14">
+          <span class="sc-num">14</span><span class="sc-name" id="sc-name-14">分かれ道</span>
+          <span class="sc-stars" id="sc-stars-14">☆☆☆</span>
+        </button>
+        <button class="stage-card" id="btn-stage-15">
+          <span class="sc-num">15</span><span class="sc-name" id="sc-name-15">ふたつの口</span>
+          <span class="sc-stars" id="sc-stars-15">☆☆☆</span>
+        </button>
+        <button class="stage-card" id="btn-stage-16">
+          <span class="sc-num">16</span><span class="sc-name" id="sc-name-16">にだんの狭い口</span>
+          <span class="sc-stars" id="sc-stars-16">☆☆☆</span>
+        </button>
+      </div>
+      <div class="place-col p5">
+        <div class="place-head">火の山の蔵 <span class="place-count" id="place-count-5"></span></div>
+        <button class="stage-card locked" id="btn-stage-17" disabled>
+          <span class="sc-num">17</span><span class="sc-name" id="sc-name-17">まだの面</span>
+          <span class="sc-stars" id="sc-stars-17">—</span>
+        </button>
+        <button class="stage-card locked" id="btn-stage-18" disabled>
+          <span class="sc-num">18</span><span class="sc-name" id="sc-name-18">まだの面</span>
+          <span class="sc-stars" id="sc-stars-18">—</span>
+        </button>
+        <button class="stage-card locked" id="btn-stage-19" disabled>
+          <span class="sc-num">19</span><span class="sc-name" id="sc-name-19">まだの面</span>
+          <span class="sc-stars" id="sc-stars-19">—</span>
+        </button>
+        <button class="stage-card locked" id="btn-stage-20" disabled>
+          <span class="sc-num">20</span><span class="sc-name" id="sc-name-20">まだの面</span>
+          <span class="sc-stars" id="sc-stars-20">—</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 遊ぶ画面の HUD -->
+  <div id="hud" class="hidden">
+    <div id="stage-name"></div>
+    <div id="gold-count">宝 0 / 8</div>
+    <div id="hud-btns">
+      <button id="btn-to-select-hud" class="round-btn small ghost" title="面の一覧へ">一覧へ</button>
+      <!-- I29: 指での操作。一時停止と音の入切も HUD に置く -->
+      <button id="btn-pause-hud" class="round-btn small ghost" title="一時停止 (Esc)">いちきゅう</button>
+      <button id="btn-sound-hud" class="round-btn small ghost" title="音の入切 (M)">おと on</button>
+      <button id="btn-retry-hud" class="round-btn small">やり直し</button>
+    </div>
+  </div>
+
+  <!-- 成功 (I19: 星は 1 個ずつはねて出る。transform は main.js が毎帧更新) -->
+  <div id="screen-win" class="screen hidden">
+    <div id="win-stars" role="img" aria-label="星"><span class="win-star" id="win-star-1">★</span><span class="win-star" id="win-star-2">★</span><span class="win-star" id="win-star-3">★</span></div>
+    <h2>宝どーん!</h2>
+    <p class="sub" id="win-info"></p>
+    <p class="sub" id="win-next-info"></p>
+    <div class="btn-row">
+      <button id="btn-next" class="round-btn">次の面へ</button>
+      <button id="btn-retry-win" class="round-btn ghost">もう一度</button>
+      <button id="btn-to-select-win" class="round-btn ghost small" title="面の一覧へ">一覧へ</button>
+    </div>
+    <p class="sub" id="win-hint">Enter ですぐ次へ</p>
+  </div>
+
+  <!-- 失敗 -->
+  <div id="screen-lose" class="screen hidden">
+    <h2 id="lose-title">こけちゃった…</h2>
+    <p class="sub" id="lose-reason"></p>
+    <!-- I20 (2周目): まめあかり自身のおどけ (理由ごとに動きが変わる・CSS のみ) -->
+    <div id="lose-mame" aria-hidden="true">
+      <div class="lm-wrap">
+        <div class="lm-lamp"></div>
+        <div class="lm-body">
+          <span class="lm-eye lm-el"><span class="lm-pupil"></span></span>
+          <span class="lm-eye lm-er"><span class="lm-pupil"></span></span>
+          <span class="lm-mouth"></span>
+          <span class="lm-cheek lm-cl"></span>
+          <span class="lm-cheek lm-cr"></span>
+        </div>
+        <span class="lm-soot lm-s1"></span>
+        <span class="lm-soot lm-s2"></span>
+        <span class="lm-soot lm-s3"></span>
+        <span class="lm-star lm-st1">✦</span>
+        <span class="lm-star lm-st2">✦</span>
+        <span class="lm-mark">!</span>
+        <span class="lm-sweat"></span>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button id="btn-retry-lose" class="round-btn">もう一度</button>
+      <button id="btn-to-select-lose" class="round-btn ghost small" title="面の一覧へ">一覧へ</button>
+    </div>
+    <p class="sub">Enter ですぐもう一度</p>
+  </div>
+
+  <!-- 全部おわり (I32: まめあかりと五つの蔵・合計の星・もう一度) -->
+  <div id="screen-allclear" class="screen hidden">
+    <h1>まめあかりと五つの蔵</h1>
+    <p class="sub">五つの蔵、全部あかるくなった!</p>
+    <div id="ac-stars">合計の星 ★ 0 / 60</div>
+    <div id="ac-detail" class="sub"></div>
+    <div class="btn-row">
+      <button id="btn-again" class="round-btn">もう一度</button>
+      <button id="btn-select" class="round-btn ghost">一覧へ</button>
+    </div>
+    <p class="sub">Enter で いちめんから</p>
+  </div>
+
+  <!-- 一時停止 (I29: 指でももどれるようにボタンを置く) -->
+  <div id="screen-paused" class="screen hidden">
+    <h2>いちきゅう</h2>
+    <p class="sub">Esc でもどる</p>
+    <div class="btn-row">
+      <button id="btn-resume" class="round-btn">もどる</button>
+      <button id="btn-retry-paused" class="round-btn ghost">やり直し</button>
+      <button id="btn-to-select-paused" class="round-btn ghost small">一覧へ</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>

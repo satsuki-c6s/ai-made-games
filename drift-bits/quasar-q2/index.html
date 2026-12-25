@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>風車谷ドリフト杯</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #87b8d8; }
+  #app { position: fixed; inset: 0; }
+  canvas { display: block; }
+  .overlay {
+    position: fixed; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    font-family: system-ui, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+    color: #fff; user-select: none; pointer-events: none;
+  }
+  .panel {
+    background: rgba(24, 48, 66, 0.42); border-radius: 18px;
+    padding: 28px 44px; backdrop-filter: blur(2px);
+    box-shadow: 0 6px 30px rgba(0,0,0,0.25);
+  }
+  #titleLogo { display: block; width: 620px; max-width: 86vw; height: auto; margin: 0 auto 6px; }
+  #title .sub { font-size: 16px; opacity: 0.92; margin-bottom: 16px; }
+  /* コースの選び方: 3 枚のカード (名前 + 小さな形) */
+  #title .courses { display: flex; gap: 12px; justify-content: center; margin: 0 0 18px; }
+  #title .courseCard {
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    padding: 10px 14px 8px; border-radius: 12px;
+    background: rgba(24, 48, 66, 0.5); border: 2px solid rgba(143, 208, 234, 0.35);
+    pointer-events: auto; cursor: default;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+  }
+  #title .courseCard.sel {
+    border-color: #E8C15A; background: rgba(232, 193, 90, 0.18);
+    box-shadow: 0 0 0 2px rgba(232, 193, 90, 0.4), 0 4px 14px rgba(0,0,0,0.25);
+    transform: translateY(-3px);
+  }
+  #title .courseCard.soon { opacity: 0.6; }
+  #title .courseCard .mini { display: block; width: 116px; height: 84px; }
+  #title .courseCard .cname { font-size: 17px; font-weight: 800; letter-spacing: 1px; }
+  #title .courseCard .csub { font-size: 11px; opacity: 0.85; max-width: 150px; }
+  #title .courseCard .badge {
+    font-size: 11px; font-weight: 700; padding: 1px 10px; border-radius: 8px;
+    background: #6E6A66; color: #fff; margin-top: 2px;
+  }
+  #title .courseCard.flash { animation: cardShake 0.4s ease; }
+  @keyframes cardShake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-5px); }
+    75% { transform: translateX(5px); }
+  }
+  #title .start { font-size: 22px; padding: 10px 26px; border-radius: 12px;
+    background: #E8C15A; color: #3a3222; font-weight: 700;
+    box-shadow: 0 4px 0 rgba(0,0,0,0.3); }
+  #title .keys { margin-top: 12px; font-size: 13px; opacity: 0.85; letter-spacing: 1px; }
+  #count { font-size: 140px; font-weight: 800; text-shadow: 0 6px 0 rgba(0,0,0,0.35); }
+  #result .panel { min-width: 480px; }
+  #result h2 { margin: 0 0 4px; font-size: 34px; }
+  #result .rcourse { font-size: 15px; opacity: 0.9; margin-bottom: 12px; letter-spacing: 2px; }
+  #result table { border-collapse: collapse; margin: 0 auto; font-size: 17px; }
+  #result th { font-size: 12px; font-weight: 400; opacity: 0.75; padding: 0 10px 4px; letter-spacing: 1px; }
+  #result td, #result th { padding: 4px 10px; }
+  #result td.rank { font-size: 20px; font-weight: 800; text-align: center; }
+  #result tr.r1 td.rank { color: #E8C15A; font-size: 26px; }
+  #result tr.r2 td.rank, #result tr.r3 td.rank { color: #9B968F; }
+  #result td.face { text-align: center; }
+  #result .face { display: block; width: 40px; height: 40px; margin: 0 auto; }
+  #result td.mood { font-size: 13px; opacity: 0.9; white-space: nowrap; }
+  #result tr.me td { background: rgba(232,193,90,0.35); }
+  #result tr.me td:first-child { border-radius: 8px 0 0 8px; }
+  #result tr.me td:last-child { border-radius: 0 8px 8px 0; }
+  #result tr.me td.name { font-weight: 800; }
+  #result .btns { display: flex; gap: 12px; justify-content: center; margin-top: 16px; }
+  #result .btn {
+    pointer-events: auto; cursor: pointer; padding: 10px 26px; border-radius: 12px;
+    font-weight: 700; font-size: 17px; letter-spacing: 1px;
+    transition: transform 0.12s ease;
+  }
+  #result .btn:hover { transform: translateY(-2px); }
+  #result .btn.again { background: #E8C15A; color: #3a3222; box-shadow: 0 4px 0 rgba(0,0,0,0.3); }
+  #result .btn.dim { background: rgba(24,48,66,0.75); color: #fff; border: 2px solid rgba(143,208,234,0.45); }
+  #result .keys { margin-top: 12px; font-size: 13px; opacity: 0.85; letter-spacing: 1px; }
+  #hud {
+    position: fixed; left: 14px; top: 12px; display: none; gap: 10px;
+    font-family: system-ui, "Hiragino Kaku Gothic ProN", sans-serif; color: #fff;
+    align-items: stretch; pointer-events: none;
+  }
+  #hud .box {
+    background: rgba(24, 48, 66, 0.55); border: 1px solid rgba(143, 208, 234, 0.45);
+    border-radius: 10px; padding: 6px 12px;
+    font-size: 20px; font-weight: 700; text-shadow: 0 1px 2px rgba(0,0,0,0.4);
+    backdrop-filter: blur(3px);
+  }
+  #hud .box small { font-size: 12px; font-weight: 400; opacity: 0.8; display: block; }
+  #hudItemBox { display: flex; align-items: center; gap: 8px; }
+  #hudItemIcon { display: block; width: 44px; height: 44px; }
+  /* 道具の抽選 (I06 の 2 周目): 回っている間は枠が麦金に光り形の絵が回り、
+     決まった瞬間に枠が弾んで光る (ART の色組みのまま・白飛びしない強さ) */
+  #hudItemBox.spinning { border-color: rgba(232, 193, 90, 0.9); box-shadow: 0 0 10px rgba(232, 193, 90, 0.45); }
+  #hudItemBox.spinning #hudItemIcon { animation: itemSpin 0.4s linear infinite; }
+  #hudItemBox.decide { animation: itemPop 0.5s ease-out; border-color: #E8C15A; box-shadow: 0 0 14px rgba(232, 193, 90, 0.6); }
+  @keyframes itemSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  @keyframes itemPop {
+    0% { transform: scale(1); }
+    30% { transform: scale(1.16); }
+    60% { transform: scale(0.97); }
+    100% { transform: scale(1); }
+  }
+  /* 順位: 大きな数と「位」 */
+  #hudPosBox { display: flex; align-items: baseline; gap: 4px; }
+  #hudPosNum { font-size: 34px; color: #E8C15A; line-height: 1; }
+  #hudPosBox .posUnit { font-size: 16px; font-weight: 700; }
+  /* 最後の周: 周の箱が朱赤に */
+  #hudLapBox.final { background: rgba(176, 74, 54, 0.75); border-color: rgba(217, 91, 67, 0.8); }
+  /* 右下: 針ゲージ + 小さな地図 */
+  #hudRight {
+    position: fixed; right: 14px; bottom: 14px; display: none; gap: 10px;
+    align-items: flex-end; pointer-events: none;
+    font-family: system-ui, "Hiragino Kaku Gothic ProN", sans-serif;
+  }
+  #hudRight .box {
+    background: rgba(24, 48, 66, 0.55); border: 1px solid rgba(143, 208, 234, 0.45);
+    border-radius: 10px; padding: 8px; backdrop-filter: blur(3px);
+  }
+  #hudGauge { display: block; width: 120px; height: 120px; }
+  #hudMap { display: block; width: 150px; height: 150px; }
+  #hudMapBox small { font-size: 11px; font-weight: 400; opacity: 0.8; display: block; text-align: center; }
+  /* 最後の周の知らせ: 画面上部中央の朱赤の帯 */
+  #hudFinal {
+    position: fixed; left: 50%; top: 64px; transform: translateX(-50%);
+    background: #D95B43; color: #fff; font-weight: 800; font-size: 26px;
+    padding: 10px 30px; border-radius: 12px; letter-spacing: 3px;
+    text-shadow: 0 2px 0 rgba(0,0,0,0.3); box-shadow: 0 4px 18px rgba(0,0,0,0.3);
+    pointer-events: none; display: none; z-index: 5;
+    font-family: system-ui, "Hiragino Kaku Gothic ProN", sans-serif;
+  }
+  #hudFinal.pop { display: block; animation: popIn 0.35s ease-out; }
+  @keyframes popIn {
+    from { transform: translateX(-50%) scale(0.6); opacity: 0; }
+    to { transform: translateX(-50%) scale(1); opacity: 1; }
+  }
+  /* 画面の知らせ (I32): 最後の周の帯の下に縦に並ぶ (重ならない・すぐ消える) */
+  #hudToasts {
+    position: fixed; left: 50%; top: 132px; transform: translateX(-50%);
+    display: flex; flex-direction: column; gap: 6px; align-items: center;
+    pointer-events: none; z-index: 4;
+    font-family: system-ui, "Hiragino Kaku Gothic ProN", sans-serif;
+  }
+  .toast {
+    padding: 6px 18px; border-radius: 10px; font-weight: 700; font-size: 17px;
+    color: #fff; background: rgba(24, 48, 66, 0.8);
+    border: 1px solid rgba(143, 208, 234, 0.5);
+    text-shadow: 0 1px 2px rgba(0,0,0,0.4); box-shadow: 0 3px 12px rgba(0,0,0,0.25);
+    white-space: nowrap; animation: toastIn 0.22s ease-out;
+  }
+  .toast.good { background: rgba(232, 193, 90, 0.92); color: #3a3222; border-color: #F4DE9A; text-shadow: none; }
+  .toast.info { background: rgba(143, 208, 234, 0.9); color: #173344; border-color: #8FD0EA; text-shadow: none; }
+  .toast.bad { background: rgba(217, 91, 67, 0.92); }
+  .toast.big { font-size: 26px; padding: 10px 30px; letter-spacing: 3px; }
+  .toast.out { animation: toastOut 0.4s ease-in forwards; }
+  @keyframes toastIn {
+    from { transform: translateY(-8px) scale(0.8); opacity: 0; }
+    to { transform: none; opacity: 1; }
+  }
+  @keyframes toastOut { to { transform: translateY(-6px); opacity: 0; } }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="hud">
+  <div class="box" id="hudLapBox"><span id="hudLap">1/3</span><small>周</small></div>
+  <div class="box" id="hudPosBox"><span id="hudPosNum">1</span><span class="posUnit">位</span><small>順位</small></div>
+  <div class="box"><span id="hudTime">0:00.0</span><small>時間</small></div>
+  <div class="box" id="hudItemBox">
+    <canvas id="hudItemIcon" width="44" height="44"></canvas>
+    <div><span id="hudItemName">道具なし</span><small>道具 (E)</small></div>
+  </div>
+</div>
+
+<div id="hudRight">
+  <div class="box"><canvas id="hudGauge" width="120" height="120"></canvas></div>
+  <div class="box" id="hudMapBox">
+    <canvas id="hudMap" width="150" height="150"></canvas>
+    <small>地図</small>
+  </div>
+</div>
+
+<div id="hudFinal">最後の周だ</div>
+
+<div id="hudToasts"></div>
+
+<div id="title" class="overlay">
+  <div class="panel">
+    <canvas id="titleLogo" width="720" height="210"></canvas>
+    <div class="sub">昼の谷を、8 台のカートで 3 周。道具で駆け引きしよう。落ちたら R で走り直せる。</div>
+    <div class="courses" id="courseRow">
+      <div class="courseCard sel" data-course="0">
+        <canvas class="mini" width="116" height="84"></canvas>
+        <span class="cname">風車谷</span>
+        <span class="csub">坂と川と果樹園。Race の舞台そのもの。</span>
+      </div>
+      <div class="courseCard soon" data-course="1">
+        <canvas class="mini" width="116" height="84"></canvas>
+        <span class="cname">果樹園の丘</span>
+        <span class="csub">果樹園の丘を登るくねった道。</span>
+        <span class="badge">造りかけ</span>
+      </div>
+      <div class="courseCard" data-course="2">
+        <canvas class="mini" width="116" height="84"></canvas>
+        <span class="cname">風車の並ぶ尾根</span>
+        <span class="csub">大きな風車の間を抜ける高い尾根の道。登り下りで跳ねる。</span>
+      </div>
+    </div>
+    <div class="start">Enter かクリックではじめる</div>
+    <div class="keys">W アクセル ・ A/D 曲がる ・ Shift ドリフト ・ E 道具 ・ R 走り直し</div>
+    <div class="keys">GO の直前にアクセルを押すと始まりの加速! (早すぎると空回り)</div>
+  </div>
+</div>
+
+<div id="count" class="overlay hidden">3</div>
+
+<div id="result" class="overlay hidden">
+  <div class="panel">
+    <h2>けっか</h2>
+    <div id="resultCourse" class="rcourse">風車谷</div>
+    <table id="resultTable">
+      <thead><tr><th>順位</th><th>乗り手</th><th>名前</th><th>時間</th><th>反応</th></tr></thead>
+      <tbody id="resultBody"></tbody>
+    </table>
+    <div class="btns">
+      <div class="btn again" id="resultAgain">もう一度</div>
+      <div class="btn dim" id="resultBack">コースを選ぶ</div>
+    </div>
+    <div class="keys">Enter かクリックでもう一度 ・ Esc でコースの選び方へ</div>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+    "three": "./vendor/three/three.module.js",
+    "three/addons/": "./vendor/three/addons/"
+} }
+</script>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

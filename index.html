@@ -40,6 +40,11 @@
   a.play:focus-visible { outline: none; }
   .card:has(a.play:focus-visible), .card > footer a:focus-visible { outline: 3px solid var(--go); outline-offset: 2px; }
   @container (min-width: 720px) { .card:has(> img) { grid-template-columns: 3fr 2fr; grid-template-rows: auto 1fr auto; } .card > img { grid-row: 1 / -1; height: 100%; } .card:has(> img) > :not(img) { grid-column: 2; } .card > h3 { padding-top: 20px; font-size: 1.35rem; } }
+  .grid > .wide { grid-column: 1 / -1; }
+  .plays { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+  .plays a { display: inline-flex; align-items: center; min-height: 40px; padding: 6px 16px; border-radius: 999px; background: var(--go); color: var(--on-go); font-size: .9rem; text-decoration: none; }
+  .plays a:focus-visible { outline: 3px solid var(--go); outline-offset: 2px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .about { margin-top: 32px; color: var(--muted); font-size: .95rem; } .about ul { margin: 0; padding-left: 1.3em; } .about a { color: inherit; }
 </style>
 </head>
@@ -50,7 +55,7 @@
     <p class="lead">家の PC で動く AI に作らせたゲームです。カードを押すと、ブラウザで遊べます。遊び方は、ゲームの画面か「コードと説明」に書いてあります。並びの順に、良し悪しの意味はありません。</p>
   </header>
   <main>
-  <h2>ゲーム</h2>
+  <h2>定番の遊び</h2>
   <ul class="grid" role="list">
     <li><article class="card">
       <img src="images/mochi.jpg" width="960" height="540" alt="木の箱の中に、豆大福・みたらし・草もち・いちご大福などが積もっている、ころころ鏡もちの画面" fetchpriority="high">
@@ -62,7 +67,172 @@
       <img src="images/truck.jpg" width="960" height="540" alt="青いトラックの荷台に、本棚・洗濯機・たんす・冷蔵庫などが積まれている、のせのせ引っ越し便の画面" loading="lazy">
       <h3><a class="play" href="truck/">のせのせ引っ越し便<span>ブラウザで遊ぶ</span></a></h3>
       <div><p>クレーンでつり下げた家具を、引っ越しトラックの荷台に落として積むゲームです。いくら積んでも出発しない誤りが残っています (直し方は「コードと説明」にあります)。</p><dl><dt>AI</dt><dd>Qwen4-35B-A3B</dd><dt>PC</dt><dd>M1 Pro (32GB) の Mac 1 台</dd><dt>時間</dt><dd>10 時間</dd></dl></div>
-      <footer><a href="https://github.com/satsuki-c6s/ai-made-games/tree/main/truck">コードと説明</a></footer>
+      <footer><a href="https://github.com/satsuki-c6s/ai-made-games/tree/main/truck">コードと説明</a><a href="https://youtu.be/ugDAX8HWE5g">作った時の動画</a></footer>
+    </article></li>
+    <li><article class="card">
+      <img src="images/okashi.jpg" width="960" height="540" alt="おかしの箱づめ日和の遊んでいる画面" loading="lazy">
+      <h3><a class="play" href="okashi/">おかしの箱づめ日和<span>ブラウザで遊ぶ</span></a></h3>
+      <div><p>お菓子の組を箱に落として、同じ物をそろえて消すゲームです。消えた後に上のお菓子が落ちて、続けて消えていきます。</p><dl><dt>AI</dt><dd>Qwen4-35B-A3B</dd><dt>PC</dt><dd>RTX 5080 16GB の PC 1 台</dd><dt>時間</dt><dd>10 時間</dd></dl></div>
+      <footer><a href="https://github.com/satsuki-c6s/ai-made-games/tree/main/okashi">コードと説明</a><a href="https://youtu.be/81d8KVjx2DY">作った時の動画</a></footer>
+    </article></li>
+    <li><article class="card">
+      <img src="images/tile.jpg" width="960" height="540" alt="タイル職人の遊んでいる画面" loading="lazy">
+      <h3><a class="play" href="tile/">タイル職人<span>ブラウザで遊ぶ</span></a></h3>
+      <div><p>3 つの形を床に置いていき、縦か横の 1 列がそろうと消えるゲームです。置く所が無くなると終わりです。</p><dl><dt>AI</dt><dd>Qwen4-35B-A3B</dd><dt>PC</dt><dd>RTX 5060 Ti 16GB の PC 1 台</dd><dt>時間</dt><dd>10 時間</dd></dl></div>
+      <footer><a href="https://github.com/satsuki-c6s/ai-made-games/tree/main/tile">コードと説明</a><a href="https://youtu.be/C6nFl-D3uhY">作った時の動画</a></footer>
+    </article></li>
+    <li><article class="card">
+      <img src="images/seibishi.jpg" width="960" height="540" alt="整備士ひとり、ロボ三千の遊んでいる画面" loading="lazy">
+      <h3><a class="play" href="seibishi/">整備士ひとり、ロボ三千<span>ブラウザで遊ぶ</span></a></h3>
+      <div><p>動くだけで攻撃が出るゲームです。工具を選びながら、押し寄せるロボの大群の中で 5 分生き残り、最後の大物を倒します。</p><dl><dt>AI</dt><dd>Qwen4-35B-A3B</dd><dt>PC</dt><dd>RTX 5070 Ti 16GB の PC 1 台</dd><dt>時間</dt><dd>10 時間</dd></dl></div>
+      <footer><a href="https://github.com/satsuki-c6s/ai-made-games/tree/main/seibishi">コードと説明</a><a href="https://youtu.be/lBHDPi2bfPU">作った時の動画</a></footer>
+    </article></li>
+    <li><article class="card">
+      <img src="images/yakiimo.jpg" width="960" height="540" alt="さめるな、焼きいもの遊んでいる画面" loading="lazy">
+      <h3><a class="play" href="yakiimo/">さめるな、焼きいも<span>ブラウザで遊ぶ</span></a></h3>
+      <div><p>焼きいもが、冷める前に走って跳んでゴールを目指すゲームです。</p><dl><dt>AI</dt><dd>gpt-oss-20b</dd><dt>PC</dt><dd>グラボの無いノート PC 1 台</dd><dt>時間</dt><dd>10 時間</dd></dl></div>
+      <footer><a href="https://github.com/satsuki-c6s/ai-made-games/tree/main/yakiimo">コードと説明</a><a href="https://youtu.be/j2k4oV_JNO0">作った時の動画</a></footer>
+    </article></li>
+    <li><article class="card">
+      <img src="images/yuyake-tiles.jpg" width="960" height="540" alt="夕焼けタイル渡りの遊んでいる画面" loading="lazy">
+      <h3><a class="play" href="yuyake-tiles/">夕焼けタイル渡り<span>ブラウザで遊ぶ</span></a></h3>
+      <div><p>乗ると崩れていくタイルを渡って、出口を目指すパズルです。</p><dl><dt>AI</dt><dd>Qwen4-35B-A3B</dd><dt>PC</dt><dd>RTX 3060 12GB の PC 1 台</dd><dt>時間</dt><dd>196 秒</dd></dl></div>
+      <footer><a href="https://github.com/satsuki-c6s/ai-made-games/tree/main/yuyake-tiles">コードと説明</a><a href="https://youtu.be/yQfsPcyqIB0">作った時の動画</a></footer>
+    </article></li>
+    <li class="wide"><article class="card many">
+      <img src="images/hikaridane-rtx3060-1.jpg" width="960" height="540" alt="光だねの庭の遊んでいる画面" loading="lazy">
+      <h3>光だねの庭</h3>
+      <div><p>夜の庭で、丸い光の庭守りを動かして、落ちている「光だね」を拾うゲームです。拾った所に花が咲きます。</p><p class="plays"><a href="hikaridane/rtx3060-1/">RTX 3060-1<span class="sr"> の光だねの庭で遊ぶ</span></a><a href="hikaridane/rtx3060-2/">RTX 3060-2<span class="sr"> の光だねの庭で遊ぶ</span></a><a href="hikaridane/rtx3060-3/">RTX 3060-3<span class="sr"> の光だねの庭で遊ぶ</span></a><a href="hikaridane/rtx5060ti-1/">RTX 5060 Ti-1<span class="sr"> の光だねの庭で遊ぶ</span></a><a href="hikaridane/rtx5060ti-2/">RTX 5060 Ti-2<span class="sr"> の光だねの庭で遊ぶ</span></a><a href="hikaridane/rtx5060ti-3/">RTX 5060 Ti-3<span class="sr"> の光だねの庭で遊ぶ</span></a><a href="hikaridane/rtx5070ti-1/">RTX 5070 Ti-1<span class="sr"> の光だねの庭で遊ぶ</span></a><a href="hikaridane/rtx5070ti-2/">RTX 5070 Ti-2<span class="sr"> の光だねの庭で遊ぶ</span></a><a href="hikaridane/rtx5070ti-3/">RTX 5070 Ti-3<span class="sr"> の光だねの庭で遊ぶ</span></a></p><dl><dt>AI</dt><dd>Gemma 4 26B-A4B</dd><dt>PC</dt><dd>RTX 3060 12GB の PC 1 台 / RTX 5060 Ti 16GB の PC 1 台 / RTX 5070 Ti 16GB の PC 1 台</dd><dt>時間</dt><dd>1〜2 回の返事</dd></dl></div>
+      <footer><a href="https://github.com/satsuki-c6s/ai-made-games/tree/main/hikaridane">コードと説明</a><a href="https://youtu.be/XWye7UwnfBo">作った時の動画</a></footer>
+    </article></li>
+  </ul>
+  <h2>広告でよく見る型</h2>
+  <ul class="grid" role="list">
+    <li><article class="card">
+      <img src="images/watage.jpg" width="960" height="540" alt="わたげ大行進の遊んでいる画面" loading="lazy">
+      <h3><a class="play" href="watage/">わたげ大行進<span>ブラウザで遊ぶ</span></a></h3>
+      <div><p>左右に動くだけの行進ゲームです。門をくぐると、わたげの兵士がどっと増え、道の奥の大王に向かって進みます。</p><dl><dt>AI</dt><dd>Qwen4-35B-A3B</dd><dt>PC</dt><dd>RTX 5080 16GB の PC 1 台</dd><dt>時間</dt><dd>10 時間</dd></dl></div>
+      <footer><a href="https://github.com/satsuki-c6s/ai-made-games/tree/main/watage">コードと説明</a><a href="https://youtu.be/7TGcgkR2o1s">作った時の動画</a></footer>
+    </article></li>
+    <li><article class="card">
+      <img src="images/watage-orders.jpg" width="960" height="540" alt="わたげ大行進 (人の注文を 4 つ足した回)の遊んでいる画面" loading="lazy">
+      <h3><a class="play" href="watage-orders/">わたげ大行進 (人の注文を 4 つ足した回)<span>ブラウザで遊ぶ</span></a></h3>
+      <div><p>「わたげ大行進」に、人が言葉で注文を 4 つ出して、直させた物です。大王が見えるようになり、門と門の間が長くなり、敵が増えました。</p><dl><dt>AI</dt><dd>Qwen4-35B-A3B</dd><dt>PC</dt><dd>RTX 5080 16GB の PC 1 台</dd><dt>時間</dt><dd>10 時間 + 注文 4 つ</dd></dl></div>
+      <footer><a href="https://github.com/satsuki-c6s/ai-made-games/tree/main/watage-orders">コードと説明</a><a href="https://youtu.be/VD_FWn9EDK4">作った時の動画</a></footer>
+    </article></li>
+    <li><article class="card">
+      <img src="images/pokkari.jpg" width="960" height="540" alt="ぽっかり町のおかたづけの遊んでいる画面" loading="lazy">
+      <h3><a class="play" href="pokkari/">ぽっかり町のおかたづけ<span>ブラウザで遊ぶ</span></a></h3>
+      <div><p>地面を動く丸い穴で、町の散らかった物を落として片づけるゲームです。落とすほど穴が育ち、最後はビルまで落とせます。</p><dl><dt>AI</dt><dd>Qwen4-35B-A3B</dd><dt>PC</dt><dd>RTX 5080 16GB の PC 1 台</dd><dt>時間</dt><dd>10 時間</dd></dl></div>
+      <footer><a href="https://github.com/satsuki-c6s/ai-made-games/tree/main/pokkari">コードと説明</a><a href="https://youtu.be/fLYYJmhhVuU">作った時の動画</a></footer>
+    </article></li>
+    <li><article class="card">
+      <img src="images/mameakari.jpg" width="960" height="540" alt="まめあかりと五つの蔵の遊んでいる画面" loading="lazy">
+      <h3><a class="play" href="mameakari/">まめあかりと五つの蔵<span>ブラウザで遊ぶ</span></a></h3>
+      <div><p>蔵の仕切りのピンを、正しい順に抜くパズルです。宝の粒を主人公に届け、水と溶岩に気をつけます。</p><dl><dt>AI</dt><dd>Qwen4-35B-A3B</dd><dt>PC</dt><dd>RTX 5070 Ti 16GB の PC 1 台</dd><dt>時間</dt><dd>約 9 時間</dd></dl></div>
+      <footer><a href="https://github.com/satsuki-c6s/ai-made-games/tree/main/mameakari">コードと説明</a><a href="https://youtu.be/ZssqevO6CSU">作った時の動画</a></footer>
+    </article></li>
+    <li><article class="card">
+      <img src="images/komorebi.jpg" width="960" height="540" alt="こもれび村のごちそう牧場の遊んでいる画面" loading="lazy">
+      <h3><a class="play" href="komorebi/">こもれび村のごちそう牧場<span>ブラウザで遊ぶ</span></a></h3>
+      <div><p>森の空き地で木を切り、柵を建て、動物の品物を売って、村の店を大きくしていくゲームです。近くに寄るだけで、切る・運ぶ・作るが進みます。</p><dl><dt>AI</dt><dd>Qwen4-35B-A3B</dd><dt>PC</dt><dd>RTX 5080 16GB の PC 1 台</dd><dt>時間</dt><dd>10 時間</dd></dl></div>
+      <footer><a href="https://github.com/satsuki-c6s/ai-made-games/tree/main/komorebi">コードと説明</a><a href="https://youtu.be/BIukdbikgtM">作った時の動画</a></footer>
+    </article></li>
+    <li><article class="card">
+      <img src="images/komorebi-3060.jpg" width="960" height="540" alt="こもれび村のごちそう牧場 (RTX 3060)の遊んでいる画面" loading="lazy">
+      <h3><a class="play" href="komorebi-3060/">こもれび村のごちそう牧場 (RTX 3060)<span>ブラウザで遊ぶ</span></a></h3>
+      <div><p>森の空き地で木を切り、柵を建て、動物の品物を売って、村の店を大きくしていくゲームです。近くに寄るだけで、切る・運ぶ・作るが進みます。RTX 5080 の PC に渡した物と同じ注文です。</p><dl><dt>AI</dt><dd>Qwen4-35B-A3B</dd><dt>PC</dt><dd>RTX 3060 12GB の PC 1 台</dd><dt>時間</dt><dd>10 時間</dd></dl></div>
+      <footer><a href="https://github.com/satsuki-c6s/ai-made-games/tree/main/komorebi-3060">コードと説明</a><a href="https://youtu.be/YJ83QtoTmIE">作った時の動画</a></footer>
+    </article></li>
+    <li><article class="card">
+      <img src="images/kazoemaru.jpg" width="960" height="540" alt="かぞえ丸と五つの塔の遊んでいる画面" loading="lazy">
+      <h3><a class="play" href="kazoemaru/">かぞえ丸と五つの塔<span>ブラウザで遊ぶ</span></a></h3>
+      <div><p>自分の数より小さい相手を選んで勝ち、足したりかけたりして数を大きくしながら、塔を登るパズルです。</p><dl><dt>AI</dt><dd>Qwen4-35B-A3B</dd><dt>PC</dt><dd>RTX 5070 Ti 16GB の PC 1 台</dd><dt>時間</dt><dd>10 時間</dd></dl></div>
+      <footer><a href="https://github.com/satsuki-c6s/ai-made-games/tree/main/kazoemaru">コードと説明</a><a href="https://youtu.be/St3XcbBIYl8">作った時の動画</a></footer>
+    </article></li>
+    <li><article class="card">
+      <img src="images/hidamari-senro.jpg" width="960" height="540" alt="ひだまり線路の遊んでいる画面" loading="lazy">
+      <h3><a class="play" href="hidamari-senro/">ひだまり線路<span>ブラウザで遊ぶ</span></a></h3>
+      <div><p>同じ色の駅どうしを、マス目の上の線路でつなぐパズルです。全部のマスを埋めるとクリアです。</p><dl><dt>AI</dt><dd>Qwen4-35B-A3B</dd><dt>PC</dt><dd>RTX 5080 16GB の PC 1 台</dd><dt>時間</dt><dd>10 時間</dd></dl></div>
+      <footer><a href="https://github.com/satsuki-c6s/ai-made-games/tree/main/hidamari-senro">コードと説明</a><a href="https://youtu.be/BBlXK6ecVVA">作った時の動画</a></footer>
+    </article></li>
+  </ul>
+  <h2>10 時間で作らせた 3D ゲーム</h2>
+  <ul class="grid" role="list">
+    <li><article class="card">
+      <img src="images/sora-watari.jpg" width="960" height="540" alt="ソラワタリの遊んでいる画面" loading="lazy">
+      <h3><a class="play" href="sora-watari/">ソラワタリ<span>ブラウザで遊ぶ</span></a></h3>
+      <div><p>空の上の障害物コースを、24 人で走ります。1 回目に 16 人、2 回目に 8 人が残り、3 回目で 1 人が決まる勝ち残りのレースです。</p><dl><dt>AI</dt><dd>Qwen4-35B-A3B</dd><dt>PC</dt><dd>RTX 5080 16GB の PC</dd><dt>時間</dt><dd>約 5 時間半</dd></dl></div>
+      <footer><a href="https://github.com/satsuki-c6s/ai-made-games/tree/main/sora-watari">コードと説明</a><a href="https://youtu.be/uqtXbGIE-W0">作った時の動画</a></footer>
+    </article></li>
+    <li><article class="card">
+      <img src="images/sora-watari-2.jpg" width="960" height="540" alt="ソラワタリ (もう 10 時間直した回)の遊んでいる画面" loading="lazy">
+      <h3><a class="play" href="sora-watari-2/">ソラワタリ (もう 10 時間直した回)<span>ブラウザで遊ぶ</span></a></h3>
+      <div><p>空の上の障害物コースを、24 人で走ります。1 回目に 16 人、2 回目に 8 人が残り、3 回目で 1 人が決まる勝ち残りのレースです。前の「ソラワタリ」の続きから、もう 10 時間作らせました。</p><dl><dt>AI</dt><dd>Qwen4-35B-A3B</dd><dt>PC</dt><dd>RTX 5080 16GB の PC</dd><dt>時間</dt><dd>続きに 10 時間</dd></dl></div>
+      <footer><a href="https://github.com/satsuki-c6s/ai-made-games/tree/main/sora-watari-2">コードと説明</a><a href="https://youtu.be/WrtE4Tq2Yrg">作った時の動画</a></footer>
+    </article></li>
+    <li><article class="card">
+      <img src="images/tomoshibi.jpg" width="960" height="540" alt="灯守の剣の遊んでいる画面" loading="lazy">
+      <h3><a class="play" href="tomoshibi/">灯守の剣<span>ブラウザで遊ぶ</span></a></h3>
+      <div><p>夜の城下町で、灯りの塔を守る剣士が、一人で大軍をなぎ倒すゲームです。</p><dl><dt>AI</dt><dd>Qwen4-35B-A3B</dd><dt>PC</dt><dd>RTX 5080 16GB の PC</dd><dt>時間</dt><dd>10 時間</dd></dl></div>
+      <footer><a href="https://github.com/satsuki-c6s/ai-made-games/tree/main/tomoshibi">コードと説明</a><a href="https://youtu.be/PXP1VDrDOy8">作った時の動画</a></footer>
+    </article></li>
+    <li><article class="card many">
+      <img src="images/kumoma-5080.jpg" width="960" height="540" alt="雲間の灯台の遊んでいる画面" loading="lazy">
+      <h3>雲間の灯台</h3>
+      <div><p>雲の海に浮かぶ島に塔を置いて、押し寄せる群れから灯台を守るゲームです。塔は 4 種類あり、置いた後に強くできます。</p><p class="plays"><a href="kumoma-5080/">RTX 5080 の物<span class="sr"> の雲間の灯台で遊ぶ</span></a><a href="kumoma-5060ti/">RTX 5060 Ti の物<span class="sr"> の雲間の灯台で遊ぶ</span></a><a href="kumoma-5070ti/">RTX 5070 Ti の物<span class="sr"> の雲間の灯台で遊ぶ</span></a></p><dl><dt>AI</dt><dd>Qwen4-35B-A3B</dd><dt>PC</dt><dd>RTX 5080 16GB の PC / RTX 5060 Ti 16GB の PC / RTX 5070 Ti 16GB の PC</dd><dt>時間</dt><dd>10 時間</dd></dl></div>
+      <footer><a href="https://github.com/satsuki-c6s/ai-made-games/tree/main/kumoma-5080">コード (RTX 5080 の物)</a><a href="https://github.com/satsuki-c6s/ai-made-games/tree/main/kumoma-5060ti">コード (RTX 5060 Ti の物)</a><a href="https://github.com/satsuki-c6s/ai-made-games/tree/main/kumoma-5070ti">コード (RTX 5070 Ti の物)</a><a href="https://youtu.be/4zPr6bpDLgI">作った時の動画 1</a><a href="https://youtu.be/GqM9YD2gVq0">作った時の動画 2</a><a href="https://youtu.be/IYMQo9-0MFQ">作った時の動画 3</a></footer>
+    </article></li>
+    <li><article class="card">
+      <img src="images/tire.jpg" width="960" height="540" alt="村のタイヤ追い祭りの遊んでいる画面" loading="lazy">
+      <h3><a class="play" href="tire/">村のタイヤ追い祭り<span>ブラウザで遊ぶ</span></a></h3>
+      <div><p>坂を転がる大きなタイヤを、村の 30 人といっしょに追いかけ、飛びついて、最後までしがみつくゲームです。</p><dl><dt>AI</dt><dd>Qwen4-35B-A3B</dd><dt>PC</dt><dd>RTX 5080 16GB の PC 1 台</dd><dt>時間</dt><dd>10 時間</dd></dl></div>
+      <footer><a href="https://github.com/satsuki-c6s/ai-made-games/tree/main/tire">コードと説明</a><a href="https://youtu.be/eY_cklHUMjU">作った時の動画</a></footer>
+    </article></li>
+    <li><article class="card">
+      <img src="images/ember-docks.jpg" width="960" height="540" alt="EMBER DOCKS 夕港の撃ち合いの遊んでいる画面" loading="lazy">
+      <h3><a class="play" href="ember-docks/">EMBER DOCKS 夕港の撃ち合い<span>ブラウザで遊ぶ</span></a></h3>
+      <div><p>夕暮れの港で、4 体のロボットと撃ち合うゲームです。1 ラウンドは 1 分 40 秒。時間内に全部倒せば勝ちで、先に 5 ラウンド取った方が勝ちます。</p><dl><dt>AI</dt><dd>Qwen4-35B-A3B</dd><dt>PC</dt><dd>RTX 3060 12GB の PC 1 台</dd><dt>時間</dt><dd>10 時間</dd></dl></div>
+      <footer><a href="https://github.com/satsuki-c6s/ai-made-games/tree/main/ember-docks">コードと説明</a><a href="https://youtu.be/dt2WV57HM6c">作った時の動画</a></footer>
+    </article></li>
+    <li><article class="card">
+      <img src="images/ember-docks-maps.jpg" width="960" height="540" alt="EMBER DOCKS 夕港の撃ち合い (マップを足した回)の遊んでいる画面" loading="lazy">
+      <h3><a class="play" href="ember-docks-maps/">EMBER DOCKS 夕港の撃ち合い (マップを足した回)<span>ブラウザで遊ぶ</span></a></h3>
+      <div><p>夕暮れの港で、4 体のロボットと撃ち合うゲームです。1 ラウンドは 1 分 40 秒。時間内に全部倒せば勝ちで、先に 5 ラウンド取った方が勝ちます。前の回の続きから、遺跡・公園・建築現場のマップを足させました。</p><dl><dt>AI</dt><dd>Qwen4-35B-A3B</dd><dt>PC</dt><dd>RTX 3060 12GB の PC 1 台</dd><dt>時間</dt><dd>続きに 10 時間</dd></dl></div>
+      <footer><a href="https://github.com/satsuki-c6s/ai-made-games/tree/main/ember-docks-maps">コードと説明</a><a href="https://youtu.be/jyFvmh-DALo">作った時の動画</a></footer>
+    </article></li>
+    <li><article class="card">
+      <img src="images/ember-docks-site.jpg" width="960" height="540" alt="EMBER DOCKS (建築現場のマップを足した回)の遊んでいる画面" loading="lazy">
+      <h3><a class="play" href="ember-docks-site/">EMBER DOCKS (建築現場のマップを足した回)<span>ブラウザで遊ぶ</span></a></h3>
+      <div><p>夕暮れの港で、4 体のロボットと撃ち合うゲームです。1 ラウンドは 1 分 40 秒。時間内に全部倒せば勝ちで、先に 5 ラウンド取った方が勝ちます。さらに続きから、建築現場のマップを作りこませました。</p><dl><dt>AI</dt><dd>Qwen4-35B-A3B</dd><dt>PC</dt><dd>RTX 3060 12GB の PC 1 台</dd><dt>時間</dt><dd>続きに 10 時間</dd></dl></div>
+      <footer><a href="https://github.com/satsuki-c6s/ai-made-games/tree/main/ember-docks-site">コードと説明</a><a href="https://youtu.be/RBRA7YRwco8">作った時の動画</a></footer>
+    </article></li>
+  </ul>
+  <h2>同じお題を、いくつかの AI に作らせた物</h2>
+  <ul class="grid" role="list">
+    <li><article class="card many">
+      <img src="images/tsumugi-qwen4.jpg" width="960" height="540" alt="糸車峠のツムギの遊んでいる画面" loading="lazy">
+      <h3>糸車峠のツムギ</h3>
+      <div><p>夕方の峠を、左から右へ走って跳ぶ、横から見たアクションゲームです。糸のむちで相手を打ち、もう一度跳ぶと、たこの布でふわりと浮きます。</p><p class="plays"><a href="tsumugi/qwen4/">Qwen4<span class="sr"> の糸車峠のツムギで遊ぶ</span></a><a href="tsumugi/gemma4/">Gemma 4<span class="sr"> の糸車峠のツムギで遊ぶ</span></a><a href="tsumugi/inkling2/">Inkling 2<span class="sr"> の糸車峠のツムギで遊ぶ</span></a></p><dl><dt>AI</dt><dd>Qwen4-35B-A3B / Gemma 4 26B-A4B / Inkling-2-Mini</dd><dt>PC</dt><dd>RTX 5080 16GB の PC</dd><dt>時間</dt><dd>5 時間</dd></dl></div>
+      <footer><a href="https://github.com/satsuki-c6s/ai-made-games/tree/main/tsumugi">コードと説明</a><a href="https://youtu.be/zkWCmABDMFk">作った時の動画</a></footer>
+    </article></li>
+    <li><article class="card many">
+      <img src="images/hotaru-tei-qwen4.jpg" width="960" height="540" alt="蛍火艇と霧の環礁の遊んでいる画面" loading="lazy">
+      <h3>蛍火艇と霧の環礁</h3>
+      <div><p>夜の霧の海で、小さな舟を動かして光の弾を撃つ、上から見たシューティングです。</p><p class="plays"><a href="hotaru-tei/qwen4/">Qwen4<span class="sr"> の蛍火艇と霧の環礁で遊ぶ</span></a><a href="hotaru-tei/gemma4/">Gemma 4<span class="sr"> の蛍火艇と霧の環礁で遊ぶ</span></a><a href="hotaru-tei/inkling2/">Inkling 2<span class="sr"> の蛍火艇と霧の環礁で遊ぶ</span></a></p><dl><dt>AI</dt><dd>Qwen4-35B-A3B / Gemma 4 26B-A4B / Inkling-2-Mini</dd><dt>PC</dt><dd>RTX 5080 16GB の PC</dd><dt>時間</dt><dd>5 時間</dd></dl></div>
+      <footer><a href="https://github.com/satsuki-c6s/ai-made-games/tree/main/hotaru-tei">コードと説明</a><a href="https://youtu.be/y87iFK8KJGg">作った時の動画</a></footer>
+    </article></li>
+    <li><article class="card many">
+      <img src="images/fusha-drift-qwen4.jpg" width="960" height="540" alt="風車谷ドリフト杯の遊んでいる画面" loading="lazy">
+      <h3>風車谷ドリフト杯</h3>
+      <div><p>風車の並ぶ谷を、8 台で 3 周する、カートのレースです。コースは 3 本あります。</p><p class="plays"><a href="fusha-drift/qwen4/">Qwen4<span class="sr"> の風車谷ドリフト杯で遊ぶ</span></a><a href="fusha-drift/gemma4/">Gemma 4<span class="sr"> の風車谷ドリフト杯で遊ぶ</span></a><a href="fusha-drift/inkling2/">Inkling 2<span class="sr"> の風車谷ドリフト杯で遊ぶ</span></a></p><dl><dt>AI</dt><dd>Qwen4-35B-A3B / Gemma 4 26B-A4B / Inkling-2-Mini</dd><dt>PC</dt><dd>RTX 5080 16GB の PC</dd><dt>時間</dt><dd>5 時間</dd></dl></div>
+      <footer><a href="https://github.com/satsuki-c6s/ai-made-games/tree/main/fusha-drift">コードと説明</a><a href="https://youtu.be/T__TI9dnjdA">作った時の動画</a></footer>
+    </article></li>
+    <li><article class="card many">
+      <img src="images/drift-bits-quasar-q2.jpg" width="960" height="540" alt="風車谷ドリフト杯の遊んでいる画面" loading="lazy">
+      <h3>風車谷ドリフト杯 (縮め方をくらべた回)</h3>
+      <div><p>風車の並ぶ谷を、8 台で 3 周する、カートのレースです。コースは 3 本あります。</p><p class="plays"><a href="drift-bits/quasar-q2/">QUASAR の 2 ビット<span class="sr"> の風車谷ドリフト杯で遊ぶ</span></a><a href="drift-bits/unsloth-q2/">Unsloth の 2 ビット<span class="sr"> の風車谷ドリフト杯で遊ぶ</span></a><a href="drift-bits/unsloth-q6/">Unsloth の 6 ビット<span class="sr"> の風車谷ドリフト杯で遊ぶ</span></a></p><dl><dt>AI</dt><dd>Qwen4-35B-A3B</dd><dt>PC</dt><dd>RTX 5080 16GB の PC 1 台</dd><dt>時間</dt><dd>5 時間</dd></dl></div>
+      <footer><a href="https://github.com/satsuki-c6s/ai-made-games/tree/main/drift-bits">コードと説明</a><a href="https://youtu.be/xnelfmaI9CU">作った時の動画</a></footer>
     </article></li>
   </ul>
   </main>
@@ -70,8 +240,9 @@
     <h2 id="about">知っておいてほしい事</h2>
     <ul>
       <li>コードは AI が書いたままです。1 字も直していません</li>
-      <li>ここまでは AI だけで作った物です。人が指示を足せば、さらに良くなる可能性があります</li>
+      <li>コードを書いたのは、どれも AI だけです。途中で人が指示を足したのは わたげ大行進 (人の注文を 4 つ足した回)・ソラワタリ・ソラワタリ (もう 10 時間直した回)・灯守の剣・EMBER DOCKS 夕港の撃ち合い (マップを足した回)・EMBER DOCKS (建築現場のマップを足した回) で、ほかは AI だけで作りました。人が指示を足せば、さらに良くなる可能性があります</li>
       <li>誤りが残っている物もあります。直さずに、そのまま置いています。分かっている事は、ゲームごとの「コードと説明」に書きました</li>
+      <li>「EMBER DOCKS」の 3 本は、銃で撃ち合うゲームです (相手はロボット)</li>
       <li>ルールの表や頼みの文は、始める前に用意した物です。どこまで人が決めたかは、ゲームごとの説明に書いています</li>
       <li>人が遊んで楽しいかは、測っていません</li>
       <li>パソコンのブラウザ (Chromium) で開いて、動く事を確かめました。スマホで動くかは確かめていません</li>

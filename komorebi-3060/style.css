@@ -1,0 +1,193 @@
+html, body {
+  margin: 0; padding: 0; width: 100%; height: 100%;
+  overflow: hidden; background: #a8dcff;
+  font-family: "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Yu Gothic", sans-serif;
+  user-select: none; -webkit-user-select: none;
+  touch-action: none; -webkit-touch-callout: none; /* 指のドラッグで動かないように */
+  overscroll-behavior: none;
+}
+#game { display: block; width: 100%; height: 100%; touch-action: none; }
+
+.hidden { display: none !important; }
+
+/* --- HUD (画面の端・小さめ・濃い縁取り) --- */
+#hud {
+  position: fixed; top: 10px; left: 12px;
+  display: flex; flex-direction: column; gap: 6px;
+  pointer-events: none;
+  transition: opacity .25s ease; /* 人が重なった時ようりょうを落とす (updateHudCover) */
+}
+.chip {
+  color: #fffbe8; font-size: 15px; font-weight: 700;
+  text-shadow: -1px -1px 0 #4a3520, 1px -1px 0 #4a3520,
+               -1px 1px 0 #4a3520, 1px 1px 0 #4a3520, 0 2px 3px rgba(0,0,0,.35);
+  background: rgba(74, 53, 32, .45);
+  border-radius: 12px; padding: 3px 10px; width: fit-content;
+}
+
+/* --- 建てる場所の表示 (印のすぐそば・小さめ) --- */
+#padlabels {
+  position: fixed; inset: 0;
+  pointer-events: none; overflow: hidden;
+}
+.padlabel {
+  position: absolute; left: 0; top: 0;
+  transform: translate(-50%, -50%);
+  color: #fffbe8; font-size: 12px; font-weight: 700;
+  white-space: nowrap;
+  text-shadow: -1px -1px 0 #4a3520, 1px -1px 0 #4a3520,
+               -1px 1px 0 #4a3520, 1px 1px 0 #4a3520, 0 2px 3px rgba(0,0,0,.35);
+  background: rgba(74, 53, 32, .45);
+  border-radius: 9px; padding: 2px 7px 7px;
+}
+/* 進捗バー: 要る数と今の数の 割合 (CSS の --p を main.js が 更新する) */
+.padlabel::before {
+  content: '';
+  position: absolute; left: 7px; right: 7px; bottom: 3px; height: 3px;
+  border-radius: 2px;
+  background: rgba(40, 26, 12, .45);
+}
+.padlabel::after {
+  content: '';
+  position: absolute; left: 7px; bottom: 3px; height: 3px;
+  width: calc((100% - 14px) * var(--p, 0));
+  border-radius: 2px;
+  background: #8fc46e;
+}
+
+/* --- ねらいのガイド (次のこと・矢印のそばの短い字・小さめ) --- */
+#guide-label {
+  position: fixed; left: 0; top: 0;
+  transform: translate(-50%, -50%);
+  display: none; /* 毎フレーム updateGuide が 出しひょうする */
+  color: #fffbe8; font-size: 13px; font-weight: 800;
+  white-space: nowrap;
+  text-shadow: -1px -1px 0 #2c5423, 1px -1px 0 #2c5423,
+               -1px 1px 0 #2c5423, 1px 1px 0 #2c5423, 0 2px 3px rgba(0,0,0,.35);
+  background: rgba(47, 105, 44, .6);
+  border-radius: 10px; padding: 2px 8px;
+  pointer-events: none;
+}
+
+/* --- タイトル (ロゴは木の札。後ろで 3D の村がうごいている) --- */
+#title {
+  position: fixed; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  pointer-events: none;
+}
+#title-logo { position: relative; margin-bottom: 14px; }
+.logo-sun {
+  position: absolute; right: -34px; top: -30px;
+  width: 54px; height: 54px; border-radius: 50%;
+  background: radial-gradient(circle at 40% 38%, #fff3b8 0%, #ffd95e 62%, #f7c23e 100%);
+  box-shadow: 0 0 22px 6px rgba(255, 224, 120, .55);
+}
+.logo-board {
+  position: relative;
+  padding: 18px 42px 22px;
+  background: linear-gradient(180deg, #c39257 0%, #a97c46 55%, #96683a 100%);
+  border: 6px solid #6b4423;
+  border-radius: 26px;
+  box-shadow: 0 8px 18px rgba(50, 32, 12, .35), inset 0 2px 0 rgba(255, 240, 200, .35);
+  transform: rotate(-1.6deg);
+  transform-origin: 50% -18px;
+  animation: board-sway 5.5s ease-in-out infinite;
+}
+@keyframes board-sway {
+  0%, 100% { transform: rotate(-1.6deg); }
+  50% { transform: rotate(0.9deg); }
+}
+.logo-line1 {
+  color: #fdf6dd; font-size: clamp(15px, 2.6vw, 24px); font-weight: 800;
+  letter-spacing: .34em; text-indent: .34em; text-align: center;
+  text-shadow: -1px -1px 0 #4a3520, 1px -1px 0 #4a3520,
+               -1px 1px 0 #4a3520, 1px 1px 0 #4a3520;
+  margin-bottom: 2px;
+}
+.logo-line2 {
+  color: #fffbe8; font-size: clamp(30px, 6.4vw, 62px); font-weight: 900;
+  letter-spacing: .05em; text-align: center; white-space: nowrap;
+  text-shadow: -3px -3px 0 #3f6b2a, 3px -3px 0 #3f6b2a,
+               -3px 3px 0 #3f6b2a, 3px 3px 0 #3f6b2a, 0 5px 12px rgba(0, 0, 0, .35);
+}
+.logo-leaf {
+  position: absolute; width: 30px; height: 15px;
+  background: #5fae4a; border: 3px solid #3f6b2a;
+  border-radius: 0 100% 0 100%;
+}
+.leaf-a { left: -14px; top: -12px; transform: rotate(-38deg); }
+.leaf-b { right: -12px; bottom: 16px; transform: rotate(142deg); }
+.leaf-c { left: 26px; bottom: -11px; transform: rotate(24deg); width: 22px; height: 11px; }
+#title .sub {
+  color: #fdf6dd; font-size: clamp(13px, 2.2vw, 18px); font-weight: 700; margin: 0 0 22px;
+  text-shadow: -1px -1px 0 #3f6b2a, 1px -1px 0 #3f6b2a, -1px 1px 0 #3f6b2a, 1px 1px 0 #3f6b2a;
+}
+#title-buttons { display: flex; gap: 14px; align-items: center; }
+.tbtn {
+  pointer-events: auto; cursor: pointer;
+  color: #fffbe8; font-size: clamp(16px, 2.6vw, 22px); font-weight: 800;
+  letter-spacing: .12em; text-indent: .12em;
+  padding: 10px 30px;
+  background: linear-gradient(180deg, #6cbf54 0%, #4f9e3f 100%);
+  border: 4px solid #35652a; border-radius: 999px;
+  box-shadow: 0 5px 12px rgba(30, 60, 20, .35), inset 0 2px 0 rgba(255, 255, 230, .4);
+  text-shadow: -1px -1px 0 #2c5423, 1px -1px 0 #2c5420,
+               -1px 1px 0 #2c5423, 1px 1px 0 #2c5423;
+  animation: bob 1.6s ease-in-out infinite;
+}
+.tbtn:hover { filter: brightness(1.07); }
+.tbtn-fresh {
+  font-size: clamp(13px, 2.1vw, 17px);
+  padding: 8px 20px;
+  background: linear-gradient(180deg, #b98a55 0%, #9c6b3c 100%);
+  border-color: #6b4423;
+  text-shadow: -1px -1px 0 #4a3520, 1px -1px 0 #4a3520,
+               -1px 1px 0 #4a3520, 1px 1px 0 #4a3520;
+  animation: none;
+}
+@keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+#title .hint {
+  color: #fdf6dd; font-size: clamp(11px, 1.8vw, 14px); font-weight: 700;
+  margin: 16px 0 0;
+  text-shadow: -1px -1px 0 #4a3520, 1px -1px 0 #4a3520, -1px 1px 0 #4a3520, 1px 1px 0 #4a3520;
+}
+
+/* --- 一時停止 (I30: Esc で 止まる・つづける・タイトルへ・おとの入切) --- */
+#paused {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(46, 32, 16, 0.32); /* 画面を slightly 暗く (止まった感じ) */
+  pointer-events: none;
+}
+#pause-panel {
+  pointer-events: auto;
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding: 20px 34px 24px;
+  background: linear-gradient(180deg, #c39257 0%, #a97c46 55%, #96683a 100%);
+  border: 5px solid #6b4423; border-radius: 22px;
+  box-shadow: 0 8px 18px rgba(50, 32, 12, .4), inset 0 2px 0 rgba(255, 240, 200, .35);
+}
+#pause-title {
+  color: #fffbe8; font-size: clamp(17px, 3vw, 25px); font-weight: 900;
+  letter-spacing: .18em; text-indent: .18em; margin-bottom: 6px;
+  text-shadow: -2px -2px 0 #4a3520, 2px -2px 0 #4a3520,
+               -2px 2px 0 #4a3520, 2px 2px 0 #4a3520;
+}
+.pbtn {
+  cursor: pointer;
+  color: #fffbe8; font-size: clamp(13px, 2.1vw, 17px); font-weight: 800;
+  letter-spacing: .1em; text-indent: .1em;
+  padding: 8px 22px; min-width: 200px; text-align: center;
+  background: linear-gradient(180deg, #6cbf54 0%, #4f9e3f 100%);
+  border: 4px solid #35652a; border-radius: 999px;
+  box-shadow: 0 4px 10px rgba(30, 60, 20, .3), inset 0 2px 0 rgba(255, 255, 230, .4);
+  text-shadow: -1px -1px 0 #2c5423, 1px -1px 0 #2c5420,
+               -1px 1px 0 #2c5423, 1px 1px 0 #2c5423;
+}
+.pbtn:hover { filter: brightness(1.07); }
+.pbtn-brown {
+  background: linear-gradient(180deg, #b98a55 0%, #9c6b3c 100%);
+  border-color: #6b4423;
+  text-shadow: -1px -1px 0 #4a3520, 1px -1px 0 #4a3520,
+               -1px 1px 0 #4a3520, 1px 1px 0 #4a3520;
+}

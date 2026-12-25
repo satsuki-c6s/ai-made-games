@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>おかしの箱づめ日和</title>
+<link rel="icon" href="data:,"> <!-- favicon の 404 (console のエラー) を止める (A10) -->
+<link rel="stylesheet" href="./style.css?v=f113">
+<script type="importmap">
+{ "imports": {
+    "three": "./vendor/three/three.module.js",
+    "three/addons/": "./vendor/three/addons/"
+} }
+</script>
+</head>
+<body>
+<div id="stage">
+  <canvas id="scene"></canvas>
+
+  <!-- 遊ぶ画面の HTML (RULES 7) -->
+  <div id="hud" class="hidden">
+    <div id="hud-left">
+      <div class="panel-title">いまの箱</div>
+      <div id="box-wrap">
+        <div id="box-grid"></div>
+        <div id="box-lid"></div>
+        <div id="box-ribbon"><i class="rib-loop"></i><i class="rib-loop r"></i><i class="rib-tail"></i><i class="rib-tail r"></i><i class="rib-v"></i><i class="rib-h"></i><i class="rib-knot"></i></div>
+      </div>
+      <div id="info-card">
+        <div id="box-count">完成した箱: <span id="box-count-num">0</span></div>
+        <div id="speed-line">落ちる速さ: 1.4 マス/秒 (箱 0)</div>
+        <div id="speed-formula">式: 1.4 + 1.2 × 0 = 1.4</div>
+        <div id="packed-line">つめた: 0 (24 で 1 箱)</div>
+      </div>
+    </div>
+    <div id="hud-right">
+      <div id="next-list"></div>
+      <!-- A08 3 周目: 札と数を 1 行ずつ (flex)。数が伸びても札の位置は動かない。 -->
+      <div class="stat-row"><div class="panel-title">てん</div><div id="score">0</div></div>
+      <div class="stat-row"><div class="panel-title">最高点</div><div id="best">0</div></div>
+    </div>
+    <div id="chain-text"></div>
+  </div>
+
+  <!-- 題の画面 (A07 2 周目): 題は上の横断幕・説明は盤の右のカード。
+       盤の真ん中を開け、お菓子が積もる動きを見せる。 -->
+  <div id="title">
+    <div id="title-banner"><h1>おかしの箱づめ日和</h1></div>
+    <div id="title-card">
+      <div id="howto">
+        <!-- A08 10 周目 (回 129): 1・2 行目を 15 em 以内に短く — 卡の幅 420 px
+             (22 px) では前に語中で折れて「積む。」「につめる。」が 1 語残りに
+             なっていた (title.png で読めた)。3 行目 (17 em) は RULES 7 の文。 -->
+        <p>同じお菓子 2 個 1 組で 回す。</p>
+        <p>4 つ以上 つなげて 箱につめる。</p>
+        <p><strong>矢印の列に置くと、れんさが始まる</strong></p>
+      </div>
+      <button id="start-btn">はじめる (Enter)</button>
+    </div>
+  </div>
+
+  <!-- 終わり画面 (RULES 6: 点・箱の数・一番大きいれんさ・最高点。Enter でもう一度) -->
+  <div id="over" class="hidden">
+    <div id="over-card">
+      <h1>おわり</h1>
+      <div id="over-stats">
+        <div class="over-row"><span class="over-label">てん</span><span class="over-right"><span id="over-record" class="over-badge hidden">新記録!</span><span id="over-score" class="over-num">0</span></span></div>
+        <div class="over-row"><span class="over-label">完成した箱</span><span id="over-boxes" class="over-num">0</span></div>
+        <div class="over-row"><span class="over-label">一番大きいれんさ</span><span id="over-chain" class="over-num">0</span></div>
+        <div class="over-row"><span class="over-label">最高点</span><span id="over-best" class="over-num">0</span></div>
+      </div>
+      <div id="over-boxrow"></div>
+      <button id="retry-btn">もう一度 (Enter)</button>
+    </div>
+  </div>
+</div>
+<script type="module" src="./main.js?v=f113"></script>
+</body>
+</html>

@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EMBER DOCKS — 夕港の撃ち合い</title>
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">
+{ "imports": {
+    "three": "./vendor/three/three.module.js",
+    "three/addons/": "./vendor/three/addons/"
+} }
+</script>
+</head>
+<body>
+<div id="app">
+  <div id="canvas-holder"></div>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div id="crosshair">
+      <!-- 特技の待ち時間の輪 (回 38 / I20 3 周目): 照準のまわりの薄い輪。
+           橙の弧 = 戻った分、青灰の軌道 = 残り。hud.js が "パーセントが変わるときだけ"
+           角度を書く。クールダウン中はだけ見える (style.css の #cd-ring)。
+           目は照準にあるので、左下の帯を見なくても "あとどれか" が読める -->
+      <div id="cd-ring"></div>
+      <!-- 照準の 4 本の線 (回 54): id を付けて hud.js が spread で開閉する -->
+      <div class="ch-line ch-top" id="ch-top"></div>
+      <div class="ch-line ch-bottom" id="ch-bottom"></div>
+      <div class="ch-line ch-left" id="ch-left"></div>
+      <div class="ch-line ch-right" id="ch-right"></div>
+      <div class="ch-dot"></div>
+      <!-- 当たり印 (回 52 / I10 2 周目): 中央に隙間のある 4 本の斜めの刻み。
+           コンテナが scale すると刻みが外へ広がる = "はじけて消える"。
+           scale / opacity は hud.js が毎フレーム書く (ease-out + 保持してからフェード) -->
+      <div id="hitmarker" class="hidden">
+        <div class="hm-tick hm-t1"></div>
+        <div class="hm-tick hm-t2"></div>
+        <div class="hm-tick hm-t3"></div>
+        <div class="hm-tick hm-t4"></div>
+        <div id="hitmarker-dot"></div>
+      </div>
+    </div>
+    <div id="damage-vignette" class="hidden"></div>
+    <!-- 撃たれた方角 (回 32 / I30 → 回 72 の 2 周目): 攻撃者の方角を画面の端の
+         赤橙の弧で示す。各 .dir-arc は全画面の容器で、画面の中心を中心に回る
+         (弧は上=正面に描く。右が正 → 時計回り)。角度と opacity は hud.js が書く。
+         2 周目: 4 本のスロットを重ねる (同時に撃たれた方角を複数読める)。
+         s.yaw / s.px / s.pz がある間は弧が撃った方へ追従する (回 72)。
+         容器は常に表示 (中身の弧が hidden で制御される) -->
+    <div id="damage-dir">
+      <div class="dir-arc hidden" id="damage-dir-0"><div class="dir-ring"></div><div class="dir-tag hidden" id="damage-tag-0"></div></div>
+      <div class="dir-arc hidden" id="damage-dir-1"><div class="dir-ring"></div><div class="dir-tag hidden" id="damage-tag-1"></div></div>
+      <div class="dir-arc hidden" id="damage-dir-2"><div class="dir-ring"></div><div class="dir-tag hidden" id="damage-tag-2"></div></div>
+      <div class="dir-arc hidden" id="damage-dir-3"><div class="dir-ring"></div><div class="dir-tag hidden" id="damage-tag-3"></div></div>
+    </div>
+    <!-- ダッシュ演出の速度線 (回 22)。opacity は hud.js が player.dashFx に合わせて書く -->
+    <div id="dash-lines"></div>
+    <!-- 開始前の 3・2・1 (回 14)。数字とアニメは hud.js の setCountdown が書く。
+         回 55 (I13 2 周目): 数字の上に "ラウンド N" のラベル (#countdown-label) と、
+         数え終わりの "開始!" (#countdown.go、hud.js の showGo が書く) -->
+    <div id="countdown-label" class="hidden"></div>
+    <div id="countdown" class="hidden"></div>
+
+    <div id="hud-bottom-left" class="hud-panel">
+      <div id="hp-row">
+        <span id="hp-label">HP</span>
+        <!-- 幽霊帯 (回 54): 失った体力が赤橙で少し残ってから追いつく。幅は hud.js が書く -->
+        <div id="hp-bar-wrap"><div id="hp-ghost"></div><div id="hp-bar"></div></div>
+        <span id="hp-text">100</span>
+      </div>
+      <!-- 回復の表示 (回 29 / I27)。拾えた時だけ hud.js の flashHeal が "+40" を浮かべる -->
+      <div id="heal-flash"></div>
+      <div id="ability-row">
+        <div id="ability-icon">Q</div>
+        <div id="ability-label">ダッシュ</div>
+        <div id="ability-cd-wrap"><div id="ability-cd"></div></div>
+        <!-- 待ち時間の数字 (回 22)。クールダウン中だけ出す -->
+        <div id="ability-cd-text" class="hidden"></div>
+      </div>
+    </div>
+
+    <div id="hud-bottom-right" class="hud-panel">
+      <div id="ammo-text"><span id="ammo-mag">30</span><span class="ammo-sep">/</span><span id="ammo-reserve">90</span></div>
+      <!-- 弾倉の刻み (回 54): 30 本 = 弾倉容量。点灯 = 残り弾。hud.js が弾が変わるときだけ書く -->
+      <div id="ammo-ticks"></div>
+      <!-- 予備の帯 (回 82 / I12 3 周目): 予備 90 に対する残りの薄橙の帯。
+           数字 (30 / 90) の "90" が "残り量" として読める。hud.js が幅を書く -->
+      <div id="ammo-reserve-wrap"><div id="ammo-reserve-bar"></div></div>
+      <div id="ammo-label">弾倉 / 予備</div>
+      <div id="ammo-empty" class="hidden"></div>
+      <div id="reload-bar-wrap" class="hidden"><div id="reload-bar"></div></div>
+    </div>
+
+    <div id="hud-top-center" class="hud-panel">
+      <!-- ラウンドの番号 (回 82 / I12 3 周目): タイマーの上に "ROUND n"。
+           残り時間と "何周目か" を同じ枠で読ませる。hud.js が round 変更時のみ書く -->
+      <div id="round-label">ROUND 1</div>
+      <div id="timer-text">1:40</div>
+      <!-- ラウンドの進み (回 54): timeLeft/100 の帯。橙、urgent の時だけ赤橙 -->
+      <div id="timer-bar-wrap"><div id="timer-bar"></div></div>
+      <div id="score-row">
+        <span class="score-side you">YOU</span>
+        <span id="score-pips-player"></span>
+        <span class="score-dash">—</span>
+        <span id="score-pips-bots"></span>
+        <span class="score-side bots">BOTS</span>
+      </div>
+      <div id="bots-alive">敵ロボット <span id="bots-alive-count">4</span></div>
+    </div>
+
+    <div id="hud-top-right">
+      <canvas id="minimap" width="170" height="170"></canvas>
+    </div>
+
+  </div>
+
+  <!-- Title -->
+  <div id="title-screen" class="screen">
+    <!-- 背景の足場 (回 68 / I26 2 周目): タイトルの背景は "マップの上を回るカメラ"。
+         ただし 3D の canvas が 1 コマも描く前 (モジュールの実行前・シェーダの
+         コンパイル中) は canvas は透明で、地色の紺だけが "タイトル" になる。
+         そこでこの 2D canvas が **初ペイント前に** 夕港の空と街のシルエットを
+         1 枚描き、3D の初フレームが揃ったら body.gl-ready でフェードアウトする
+         (style.css)。色はパレット 5 色と明暗のvariationのみ。 -->
+    <canvas id="title-bg" width="960" height="540" aria-hidden="true"></canvas>
+    <script>
+    (function(){
+      var c = document.getElementById('title-bg');
+      if (!c || !c.getContext) return;
+      var g;
+      try { g = c.getContext('2d'); } catch (e) { return; }
+      if (!g) return;
+      var W = c.width, H = c.height, hz = Math.round(H * 0.74);
+      // 空: 上は深い紺 → 青灰 → 地平線で橙 (ART のグラデーション)
+      var sky = g.createLinearGradient(0, 0, 0, hz);
+      sky.addColorStop(0, '#0d131c'); sky.addColorStop(0.45, '#1B2430');
+      sky.addColorStop(0.8, '#3E5C76'); sky.addColorStop(1, '#F2A541');
+      g.fillStyle = sky; g.fillRect(0, 0, W, hz);
+      // 夕日の光 (地平線より少し右)
+      var sun = g.createRadialGradient(W * 0.68, hz * 0.99, 0, W * 0.68, hz * 0.99, W * 0.38);
+      sun.addColorStop(0, 'rgba(242,165,65,0.55)');
+      sun.addColorStop(0.4, 'rgba(228,87,46,0.20)');
+      sun.addColorStop(1, 'rgba(228,87,46,0)');
+      g.fillStyle = sun; g.fillRect(0, 0, W, hz);
+      // 星 (上 40% まで。種付きの乱数なので毎回同じ絵)
+      var seed = 7;
+      function rnd(){ seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+      g.fillStyle = 'rgba(201,194,176,0.5)';
+      for (var i = 0; i < 46; i++){
+        var sx = rnd() * W, sy = rnd() * hz * 0.4;
+        g.globalAlpha = 0.15 + rnd() * 0.4;
+        g.fillRect(sx, sy, 1.4, 1.4);
+      }
+      g.globalAlpha = 1;
+      // 街のシルエット: 倉庫とクレーンとコンテナ束 (地平線より上)
+      g.fillStyle = '#141b26';
+      var b, bw, bh;
+      var blocks = [[0.02,60,26],[0.09,44,18],[0.16,70,34],[0.30,52,22],[0.38,64,30],
+                    [0.52,40,16],[0.60,58,26],[0.76,66,32],[0.88,50,20],[0.95,40,14]];
+      for (i = 0; i < blocks.length; i++){
+        b = blocks[i]; bw = b[1]; bh = b[2];
+        g.fillRect(b[0] * W, hz - bh, bw, bh);
+      }
+      // クレーン 2 本 (支柱 + つり枝 + 吊りロープ)
+      function crane(cx, top, jib){
+        g.fillRect(cx, top, 3, hz - top);
+        g.fillRect(cx - jib * 0.3, top, jib, 3);
+        g.fillRect(cx + jib * 0.7, top, 2, (hz - top) * 0.5);
+      }
+      crane(W * 0.24, hz - 58, 46); crane(W * 0.70, hz - 64, 52);
+      // 地平線のスミ (青灰の帯)
+      var mist = g.createLinearGradient(0, hz - 26, 0, hz + 8);
+      mist.addColorStop(0, 'rgba(62,92,118,0)');
+      mist.addColorStop(0.7, 'rgba(62,92,118,0.35)');
+      mist.addColorStop(1, 'rgba(62,92,118,0)');
+      g.fillStyle = mist; g.fillRect(0, hz - 26, W, 34);
+      // 地面: 紺からさらに暗く。地平線に橙の照り返し
+      var gnd = g.createLinearGradient(0, hz, 0, H);
+      gnd.addColorStop(0, '#1B2430'); gnd.addColorStop(1, '#0d131c');
+      g.fillStyle = gnd; g.fillRect(0, hz, W, H - hz);
+      var sheen = g.createLinearGradient(0, hz, 0, hz + H * 0.16);
+      sheen.addColorStop(0, 'rgba(242,165,65,0.22)');
+      sheen.addColorStop(1, 'rgba(242,165,65,0)');
+      g.fillStyle = sheen; g.fillRect(0, hz, W, H * 0.16);
+      // 四辺の減光 (重ねと同じ紺)
+      var vig = g.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.95);
+      vig.addColorStop(0, 'rgba(27,36,48,0)');
+      vig.addColorStop(1, 'rgba(27,36,48,0.55)');
+      g.fillStyle = vig; g.fillRect(0, 0, W, H);
+    })();
+    </script>
+    <div id="title-box">
+      <!-- 熾火の火花 (回 68): 名前のまわりをのぼる橙の点。CSS のみ (連続アニメ) -->
+      <i class="ember e1"></i><i class="ember e2"></i><i class="ember e3"></i>
+      <i class="ember e4"></i><i class="ember e5"></i><i class="ember e6"></i>
+      <div id="title-name">EMBER&nbsp;DOCKS</div>
+      <!-- 水面の映り込み (回 68): 名前の反転した薄い複製。読み上げはしない -->
+      <div id="title-echo" aria-hidden="true">EMBER&nbsp;DOCKS</div>
+      <!-- 名前のしたの切り分け線 (回 28) -->
+      <div id="title-rule"></div>
+      <div id="title-sub">夕港の撃ち合い</div>
+      <div id="title-help">
+        <p>廃港の倉庫街で、4体のロボットと戦う。</p>
+        <p>ラウンド 1分40秒。時間内に全部倒せば勝ち。<br>先に 5 ラウンド取った方がゲームの勝ち。</p>
+        <div class="keys">
+          <span><b>マウス</b> 視点</span><span><b>左クリック</b> 撃つ</span>
+          <span><b>WASD</b> 移動</span><span><b>Space</b> ジャンプ</span>
+          <span><b>Shift</b> 走る</span><span><b>R</b> リロード</span>
+          <span><b>Q</b> ダッシュ (20秒待ち)</span><span><b>矢印</b> 視点</span>
+        </div>
+        <p id="title-start">クリック または Enter で始める</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Map select (G24): タイトルの次。4 つのマップの枠を並べ、
+       数字キー 1〜4 か ← → で選び、Enter か クリックで始める。
+       選んでいる枠は橙の枠 (.sel は main.js が付ける)。
+       まだ無いマップは "準備中" (.soon + .map-soon、選べない)。
+       絵は thumbs.js が canvas に描く (読み込み時に 1 回)。 -->
+  <div id="mapselect-screen" class="screen hidden">
+    <div id="mapselect-box">
+      <div id="mapselect-title">マップを選ぶ</div>
+      <div id="mapselect-cards">
+        <div class="map-card" id="map-card-harbor" data-map="harbor">
+          <canvas class="map-thumb" width="240" height="140"></canvas>
+          <div class="map-num">1</div>
+          <div class="map-name">夕港</div>
+          <div class="map-sub">夕方の港の倉庫街</div>
+          <div class="map-go">Enter で始める</div>
+          <div class="map-soon hidden">準備中</div>
+        </div>
+        <div class="map-card" id="map-card-ruins" data-map="ruins">
+          <canvas class="map-thumb" width="240" height="140"></canvas>
+          <div class="map-num">2</div>
+          <div class="map-name">砂の遺跡</div>
+          <div class="map-sub">古い神殿の跡</div>
+          <div class="map-go">Enter で始める</div>
+          <div class="map-soon hidden">準備中</div>
+        </div>
+        <div class="map-card" id="map-card-park" data-map="park">
+          <canvas class="map-thumb" width="240" height="140"></canvas>
+          <div class="map-num">3</div>
+          <div class="map-name">街の公園</div>
+          <div class="map-sub">噴水のある公園</div>
+          <div class="map-go">Enter で始める</div>
+          <div class="map-soon hidden">準備中</div>
+        </div>
+        <div class="map-card" id="map-card-site" data-map="site">
+          <canvas class="map-thumb" width="240" height="140"></canvas>
+          <div class="map-num">4</div>
+          <div class="map-name">建築現場</div>
+          <div class="map-sub">建てかけのビルの現場</div>
+          <div class="map-go">Enter で始める</div>
+          <div class="map-soon hidden">準備中</div>
+        </div>
+      </div>
+      <!-- 回 83 (G24 2 周目): 選んでいる (または载っている) マップの 1 行。
+           名前 + 状態の札 (選べる / 準備中)。中身は main.js の setMapDetail が書く。
+           準備中の枠は薄くて名前が読みにくいので、ここに 大きく 出す。 -->
+      <div id="mapselect-detail">
+        <span id="mapselect-detail-name" class="detail-name"></span>
+        <span id="mapselect-detail-state" class="detail-state open"></span>
+      </div>
+      <div id="mapselect-help">数字キー 1〜4 または ← → で選ぶ · Enter または クリックで始める</div>
+    </div>
+  </div>
+
+  <!-- Round end -->
+  <div id="roundend-screen" class="screen hidden">
+    <div id="roundend-box">
+      <div id="roundend-result"></div>
+      <div id="roundend-reason"></div>
+      <!-- 倒された表示 (回 72 / I30 の 2 周目): ボットに倒された時は "誰に倒されたか"
+           をロボット章 (箱の頭+光る目+胴、赤橙) と あたった発数 で出す。
+           中身は main.js の onRoundEnd が書く (info がない時は従来どおり #roundend-reason) -->
+      <div id="roundend-killer" class="hidden">
+        <div id="roundend-killer-glyph"><i class="rk-head"></i><i class="rk-body"></i></div>
+        <div id="roundend-killer-side">
+          <div id="roundend-killer-main"></div>
+          <div id="roundend-killer-sub"></div>
+        </div>
+      </div>
+      <div id="roundend-score"></div>
+      <!-- 次ラウンドまでの待ち (回 55 / I13 2 周目): 帯は ROUND_END_DELAY 秒で満たれる。
+           長さは main.js が flow.js の定数から書く (CSS の既定 3.2s と同じ値)。
+           ゲームの終わり向きの時は main.js がラベルの文言を変える -->
+      <div id="roundend-next">
+        <div id="roundend-next-label">次のラウンドまで</div>
+        <div id="roundend-next-bar-wrap"><div id="roundend-next-bar"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game over -->
+  <div id="gameover-screen" class="screen hidden">
+    <div id="gameover-box">
+      <div id="gameover-result"></div>
+      <div id="gameover-score"></div>
+      <div id="go-summary"></div>
+      <!-- 成績 (回 38 / I36 → 回 78 の 2 周目): 倒した数・命中率・ラウンドごとの勝ち負け。
+           値は main.js の onGameOver が stats.js の記録から書いて出す。
+           2 周目: 倒した数は "章の並び"、命中率は "帯の長さ"、
+           チップにはラウンドごとの倒した数も乗る -->
+      <div id="gameover-stats">
+        <div id="go-stats-row">
+          <div class="go-stat">
+            <span class="go-stat-label">倒した数</span>
+            <span id="go-kills" class="go-stat-value">0</span>
+            <div id="go-kills-glyphs"></div>
+          </div>
+          <div class="go-stat">
+            <span class="go-stat-label">命中率</span>
+            <span id="go-accuracy" class="go-stat-value">—</span>
+            <span id="go-acc-rank" class="go-rank" aria-hidden="true"></span>
+            <div id="go-acc-bar-wrap"><div id="go-acc-bar"></div></div>
+            <span id="go-acc-sub" class="go-stat-sub"></span>
+          </div>
+        </div>
+        <div id="go-rounds-label">ラウンドごとの勝ち負け</div>
+        <div id="gameover-rounds"></div>
+      </div>
+      <div id="gameover-restart">クリック または Enter でやり直し</div>
+    </div>
+  </div>
+
+  <!-- Paused (pointer lock lost) -->
+  <div id="pause-screen" class="screen hidden">
+    <div id="pause-box">クリックで再開</div>
+  </div>
+</div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

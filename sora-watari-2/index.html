@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ソラワタリ</title>
+<link rel="stylesheet" href="./css/style.css">
+<script type="importmap">
+{ "imports": {
+    "three": "./vendor/three/three.module.js",
+    "three/addons/": "./vendor/three/addons/"
+} }
+</script>
+</head>
+<body>
+<div id="app">
+  <div id="canvas-holder"></div>
+
+  <!-- HUD (遊ぶ画面) — I12 2周目: 箱ごとの 半透明の地 + 時間/ゴールの
+       進みぐあい (しきの 細い 帯)。数は ui.js が getState() と 常に 一致。
+       ラウンドは 「1/3」の形で 全3ラウンドの うちを 見せる。 -->
+  <div id="hud" class="hidden">
+    <div class="hud-box" id="hud-round">ラウンド <span id="hud-round-n">1/3</span></div>
+    <div class="hud-box" id="hud-time">のこり <span id="hud-time-n">2:30</span>
+      <div class="hud-bar"><div class="hud-fill" id="hud-time-fill"></div></div>
+    </div>
+    <div class="hud-box" id="hud-rank">びん <span id="hud-rank-n">-</span><span id="hud-rank-delta" aria-hidden="true"></span></div>
+    <div class="hud-box" id="hud-goal">ゴール <span id="hud-goal-n">0/16</span><span id="hud-goal-plus" aria-hidden="true">+1</span>
+      <div class="hud-bar"><div class="hud-fill" id="hud-goal-fill"></div></div>
+    </div>
+    <div class="hud-box" id="hud-alive">のこり人 <span id="hud-alive-n">24</span></div>
+    <!-- I46 2周目: 音 OFF の しるし — M キー (または メニューの 音 入/切)
+         で 消したあいだだけ 見える (ui.js の setSoundState が 付け外し)。 -->
+    <div class="hud-box hud-mute hidden" id="hud-mute">おと 切</div>
+  </div>
+
+  <!-- 中央の大きな表示 (カウント / ラウンド結末 / 落札など) -->
+  <div id="center" class="hidden"><div id="center-main"></div><div id="center-sub"></div>
+    <!-- I13 3周目: ラウンド紹介の したに 勝ち残り 構造 (16 → 8 → 1)。
+         ui.js の setFlowRound が 組み立てる (いまの ラウンドは きんいろ)。 -->
+    <div id="center-flow" class="hidden" aria-hidden="true"></div></div>
+
+  <!-- I59 (回 133): ラウンドの 終わりの 成績表 — 通った 走り手の
+       びん・なまえ・じかん を 3秒 見せて から 次へ。自分の 行は
+       きんいろの 縁で 目立たせる。脱落した時は 自分の 順位を 出す
+       (ui.js の showRoundResults / hideRoundResults が 組み立てる)。 -->
+  <div id="round-results" class="hidden" aria-hidden="true">
+    <div id="rr-title"></div>
+    <div id="rr-rows"></div>
+    <div id="rr-me" class="hidden"></div>
+  </div>
+
+  <!-- I24 2周目: 落ちた時・走り直し時の 覆い物 (ui.js が class で 鳴らす)。
+       #fall-flash — さんごいろ (危ない色) の 縁の 明滅 (落ちたことの 表示)。
+       #respawn-fade — さんごいろ の 膜が 消えて 走り直しを 隠す (I44: 白飛びの 原因だった すないろ 232 を scene 明度に近い さんご 136 に)。
+       どちらも pointer-events: none で 操作に 触れない。 -->
+  <div id="fall-flash" aria-hidden="true"></div>
+  <div id="respawn-fade" aria-hidden="true"></div>
+
+  <!-- タイトル画面 (I26): ロゴ + 後ろを 巡る 走り手 + 始め方。
+       真ん中は 開けて 3D の 場面が 見えるように する。 -->
+  <div id="title" class="screen">
+    <div class="title-top">
+      <div id="game-logo" aria-label="ソラワタリ">
+        <!-- 自分で考えた ロゴ: 空に 流れる 帯道 (リボン) の 上に 名前の 文字。
+           光の 走り手 (ホタルコ) の 象徴 = 頭上の 光球と 周る 軌道、
+           八面体の 結晶の きらび。色は 5 色の 組み (きんいろ/すないろ/すみれいろ/こんまつ)。
+           回 49 (I04 2周目): グラデーションの 明暗の 2 _stop を きんいろの
+           明度変奏に 差し替え (#fff3d2 → #ffefd0 = shade(gold,+0.26)・
+           #d98f2f → #ee9d00 = shade(gold,-0.18))。色相・彩度は きんいろの
+           まま 明度だけ 動かす — palette.js の shade() と 同じ 式で 選んだ値
+           (tools/test-palette-usage.mjs が 明度変奏である ことを 検査する)。 -->
+        <svg viewBox="0 0 760 250" role="img" aria-hidden="true">
+          <defs>
+            <linearGradient id="lgText" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#ffefd0"/>
+              <stop offset="0.52" stop-color="#ffc24b"/>
+              <stop offset="1" stop-color="#ee9d00"/>
+            </linearGradient>
+            <radialGradient id="lgOrb">
+              <stop offset="0" stop-color="#ffefd0" stop-opacity="0.95"/>
+              <stop offset="0.35" stop-color="#ffc24b" stop-opacity="0.5"/>
+              <stop offset="1" stop-color="#ffc24b" stop-opacity="0"/>
+            </radialGradient>
+            <!-- I26 2周目: ロゴの 後ろを 呼吸する 後光 (すみれ の 淡い 円) -->
+            <radialGradient id="lgHalo">
+              <stop offset="0" stop-color="#7056d6" stop-opacity="0.34"/>
+              <stop offset="0.6" stop-color="#7056d6" stop-opacity="0.14"/>
+              <stop offset="1" stop-color="#7056d6" stop-opacity="0"/>
+            </radialGradient>
+            <filter id="lgGlow" x="-30%" y="-60%" width="160%" height="220%">
+              <feDropShadow dx="0" dy="0" stdDeviation="9" flood-color="#7056d6" flood-opacity="0.85"/>
+              <feDropShadow dx="0" dy="3" stdDeviation="2" flood-color="#0e3b43" flood-opacity="0.75"/>
+            </filter>
+          </defs>
+
+          <!-- 帯道: 名前の 下を 流れる リボンの 道 (すないろの 地 + きんいろの 破線=center)
+               破線は 流れる (dash-flow) — 道が 流れる 感じ -->
+          <path d="M -20 198 C 120 168, 250 216, 385 192 C 520 168, 640 212, 780 180"
+                fill="none" stroke="#0e3b43" stroke-opacity="0.4" stroke-width="30" stroke-linecap="round"/>
+          <path d="M -20 198 C 120 168, 250 216, 385 192 C 520 168, 640 212, 780 180"
+                fill="none" stroke="#f2e7ce" stroke-opacity="0.78" stroke-width="24" stroke-linecap="round"/>
+          <path class="logo-dash" d="M -20 198 C 120 168, 250 216, 385 192 C 520 168, 640 212, 780 180"
+                fill="none" stroke="#ffc24b" stroke-opacity="0.9" stroke-width="3.5"
+                stroke-dasharray="16 12" stroke-linecap="round"/>
+
+          <!-- I26 2周目: 名前の 後ろを 呼吸する 後光 (CSS: logo-halo) -->
+          <ellipse class="logo-halo" cx="380" cy="118" rx="310" ry="95" fill="url(#lgHalo)"/>
+
+          <!-- 名前の 文字: きんいろ→すないろの 地・こんまつ の 縁・すみれ の 後光 -->
+          <text x="380" y="152" text-anchor="middle" font-size="102" font-weight="900"
+                letter-spacing="14" fill="url(#lgText)" stroke="#0e3b43" stroke-width="7"
+                stroke-linejoin="round" paint-order="stroke" filter="url(#lgGlow)">ソラワタリ</text>
+
+          <!-- I26 3周目: 名前の 上を 流れる 光の すじ (つや) —
+               文字の 形ではさんだ すないろ (きんいろ の 明度変奏 #ffefd0)
+               の 斜め帯が 数秒に 1回 流れる。clipPath の 文字 は 上の
+               名前の 文字と 同じ 属性 (font は css の inherit が 効く)。 -->
+          <linearGradient id="lgSheen" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#ffefd0" stop-opacity="0"/>
+            <stop offset="0.5" stop-color="#ffefd0" stop-opacity="0.5"/>
+            <stop offset="1" stop-color="#ffefd0" stop-opacity="0"/>
+          </linearGradient>
+          <clipPath id="lgTextClip">
+            <text x="380" y="152" text-anchor="middle" font-size="102" font-weight="900"
+                  letter-spacing="14">ソラワタリ</text>
+          </clipPath>
+          <g clip-path="url(#lgTextClip)">
+            <rect class="logo-sheen" x="-60" y="30" width="150" height="170" fill="url(#lgSheen)"/>
+          </g>
+
+          <!-- 光の 走り手の 象徴: 頭上の 光球 + 周る 軌道 2 つ (右上) -->
+          <g transform="translate(668 54)">
+            <g class="logo-orb">
+              <circle r="30" fill="url(#lgOrb)"/>
+              <circle r="8.5" fill="#ffefd0"/>
+              <g class="logo-orbit-a"><ellipse rx="30" ry="10" fill="none" stroke="#7056d6"
+                 stroke-width="2" stroke-dasharray="5 7" stroke-opacity="0.85"/></g>
+              <g class="logo-orbit-b"><ellipse rx="25" ry="8" fill="none" stroke="#ffc24b"
+                 stroke-width="1.6" stroke-dasharray="4 6" stroke-opacity="0.7"/></g>
+            </g>
+          </g>
+
+          <!-- 八面体の 結晶の きらび 3 つ (走り手の 手足の 結晶と 同じ 形) -->
+          <g transform="translate(64 62)"><g class="logo-spark s1">
+            <polygon points="0,-9 6.5,0 0,9 -6.5,0" fill="#7056d6" fill-opacity="0.9"/></g></g>
+          <g transform="translate(598 38)"><g class="logo-spark s2">
+            <polygon points="0,-7 5,0 0,7 -5,0" fill="#ffc24b" fill-opacity="0.9"/></g></g>
+          <g transform="translate(96 214)"><g class="logo-spark s3">
+            <polygon points="0,-6 4.5,0 0,6 -4.5,0" fill="#7056d6" fill-opacity="0.75"/></g></g>
+
+          <!-- I26 2周目: ロゴの まわりを 漂う 蛍 4 つ (3D の 行進と 同じ 光の 系譜)。
+               配置は 外側 g の 属性・動きは 内側 g の CSS (回 30 の 決まり)。
+               色は 光る物の 2色 (きんいろ/すないろの 明度変奏 + すみれ) のみ。 -->
+          <g transform="translate(52 150)"><g class="logo-fly f1">
+            <circle r="11" fill="url(#lgOrb)"/><circle r="2.6" fill="#ffefd0"/></g></g>
+          <g transform="translate(716 142)"><g class="logo-fly f2">
+            <circle r="9" fill="url(#lgOrb)"/><circle r="2.2" fill="#ffefd0"/></g></g>
+          <g transform="translate(206 28)"><g class="logo-fly f3">
+            <circle r="8" fill="url(#lgOrb)"/><circle r="2" fill="#ffefd0"/></g></g>
+          <g transform="translate(566 226)"><g class="logo-fly f4">
+            <circle r="7" fill="url(#lgOrb)"/><circle r="1.8" fill="#ffefd0"/></g></g>
+        </svg>
+      </div>
+      <div id="game-sub">雲海の上・光の走り手 24 人の勝ち残りレース</div>
+    </div>
+    <div class="title-bottom">
+      <div class="title-help">
+        <p>WASD / 矢印キー で移動 ・ Space でジャンプ ・ Shift で飛び込み</p>
+        <p>Q / E または ドラッグ でカメラ ・ 16 人 → 8 人 → 1 人の 3 ラウンド</p>
+      </div>
+      <!-- I55: タイトルメニュー — はじめる / あそびかた / 音 入/切 を 1列に。
+           矢印キーで 選び・Enterで 確定・マウスは 乗って 選び クリックで 確定。
+           既定の 選択は「はじめる」なので Enter と クリックは 従来どおり
+           ですぐ 始める (main.js の titleMenuSel / activateTitleMenu)。 -->
+      <div id="title-menu" class="title-menu" role="menu" aria-label="タイトルメニュー">
+        <button type="button" class="menu-item sel" id="menu-start" data-act="start" role="menuitem">はじめる</button>
+        <button type="button" class="menu-item" id="menu-help" data-act="help" role="menuitem">あそびかた</button>
+        <button type="button" class="menu-item" id="menu-sound" data-act="sound" role="menuitem">音 入/切<span id="menu-sound-state" class="menu-sound-state">入</span></button>
+      </div>
+      <!-- I55 2周目 (回 159): 選び方が 読めるように 矢印キーの 案内を
+           足した。「Enter か クリック で はじめる」の 従来表示は そのまま
+           (test-parade/test-titlemenu の 検査が 守る)。 -->
+      <div class="title-start"><span class="keycap">↑</span><span class="keycap">↓</span> で 選んで ・ <span class="keycap">Enter</span> か クリック で はじめる</div>
+    </div>
+    <!-- I55 (回 129): あそびかた パネル — メニューで 開く。
+         I68 (回 142): 「あそびかたの 画面」に 広げた —
+           (1) めざすもの: 勝ち残りの 流れ (24 → R1 16 → R2 8 → R3 1)。
+           (2) 操作: キーの 絵 (keycap) の 一覧。
+           (3) きをつける 障害物: 5 種類すべて・ちいさな 絵 (SVG) 付き。
+         とじ方: Esc か Enter (main.js の title keydown)か
+         もういちど「あそびかた」を 選ぶか どこかを クリック。
+         絵の 色は 5色の 組み のみ (test-palette-usage の 番人)。 -->
+    <div id="title-help-panel" class="title-help-panel hidden" role="dialog" aria-label="あそびかた">
+      <div class="help-title">あそびかた</div>
+
+      <!-- めざすもの — 勝ち残りの 決まり (16 → 8 → 1) -->
+      <div class="help-h">めざすもの — 勝ち残り</div>
+      <div class="help-flow">
+        <div class="flow-node"><span class="flow-r">スタート</span><span class="flow-n">24</span><span class="flow-l">人の 走り手</span></div>
+        <div class="flow-arr" aria-hidden="true">→</div>
+        <div class="flow-node"><span class="flow-r">ラウンド 1</span><span class="flow-n">16</span><span class="flow-l">人 通る</span></div>
+        <div class="flow-arr" aria-hidden="true">→</div>
+        <div class="flow-node"><span class="flow-r">ラウンド 2</span><span class="flow-n">8</span><span class="flow-l">人 通る</span></div>
+        <div class="flow-arr" aria-hidden="true">→</div>
+        <div class="flow-node flow-win"><span class="flow-r">決勝</span><span class="flow-n">1</span><span class="flow-l">人 優勝</span></div>
+      </div>
+      <p class="help-note">3 ラウンド ・ 各 2分30秒 ・ 落ちても 最後の チェックポイントから やり直し</p>
+      <!-- I68 2周目 (回 172): 勝ち残りの 決まりを 明言する —
+           流れの 数字だけでは 「どうすれば 通るのか」が 読めなかった。 -->
+      <p class="help-note">しめきの までに ゴールした 人が 通る —
+        間に合わなかった 人は 脱落。HUD の「ゴール」が のこりの 人数。</p>
+
+      <div class="help-cols">
+        <!-- 操作 — キーの 絵 (keycap) の 一覧 -->
+        <div class="help-cell">
+          <div class="help-h">操作</div>
+          <div class="key-row"><span class="keycap">W</span><span class="keycap">A</span><span class="keycap">S</span><span class="keycap">D</span><span class="key-or">/</span><span class="keycap">↑</span><span class="keycap">←</span><span class="keycap">↓</span><span class="keycap">→</span><span class="key-desc">移動</span></div>
+          <div class="key-row"><span class="keycap">Space</span><span class="key-desc">ジャンプ (長押しで 高く)</span></div>
+          <div class="key-row"><span class="keycap">Shift</span><span class="key-desc">前に 低く 飛び込み (2秒 待ち)</span></div>
+          <div class="key-row"><span class="keycap">Q</span><span class="keycap">E</span><span class="key-or">/ ドラッグ</span><span class="key-desc">カメラを 回す</span></div>
+          <div class="key-row"><span class="keycap">M</span><span class="key-desc">音の on / off</span></div>
+          <div class="key-row"><span class="keycap">Esc</span><span class="key-desc">— 一時停止 (つづける / タイトルにもどる)</span></div>
+        </div>
+        <!-- きをつける 障害物 — 6 種類・ちいさな 絵付き -->
+        <div class="help-cell">
+          <div class="help-h">きをつける しょうがいぶつ</div>
+          <div class="obs-item">
+            <svg class="obs-fig" viewBox="0 0 72 48" aria-hidden="true">
+              <ellipse cx="36" cy="27" rx="27" ry="8.5" fill="none" stroke="#7056d6" stroke-width="1.6" stroke-dasharray="4 4" opacity="0.75"/>
+              <!-- I68 3周目 (回 202): 回る部分を g で くるんで 動かす (CSS の oa-spin) -->
+              <g class="oa oa-spin">
+                <rect x="10" y="24" width="52" height="6" rx="3" fill="#ff6b4a"/>
+                <rect x="18" y="24" width="6" height="6" fill="#f2e7ce"/>
+                <rect x="33" y="24" width="6" height="6" fill="#f2e7ce"/>
+                <rect x="48" y="24" width="6" height="6" fill="#f2e7ce"/>
+              </g>
+              <rect x="33" y="10" width="6" height="17" rx="2" fill="#0e3b43"/>
+              <circle cx="36" cy="9" r="3" fill="#ffc24b"/>
+            </svg>
+            <div><b>回る棒</b><p>横に 回って はじき飛ばす</p></div>
+          </div>
+          <div class="obs-item">
+            <svg class="obs-fig" viewBox="0 0 72 48" aria-hidden="true">
+              <rect x="6" y="36" width="60" height="4" rx="2" fill="#0e3b43"/>
+              <!-- I68 3周目 (回 202): 床を 左右に 動かす (oa-slide) -->
+              <g class="oa oa-slide">
+                <rect x="21" y="22" width="30" height="10" rx="3" fill="#f2e7ce"/>
+                <rect x="21" y="29" width="30" height="3" rx="1.5" fill="#0e3b43" opacity="0.4"/>
+              </g>
+              <path d="M17 27 H7 M7 27 l4.5 -4.5 M7 27 l4.5 4.5" fill="none" stroke="#ffc24b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M55 27 H65 M65 27 l-4.5 -4.5 M65 27 l-4.5 4.5" fill="none" stroke="#ffc24b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <div><b>動く床</b><p>左右に ずれて 動く</p></div>
+          </div>
+          <div class="obs-item">
+            <svg class="obs-fig" viewBox="0 0 72 48" aria-hidden="true">
+              <!-- I68 3周目 (回 202): タイルを 落として から 戻す (oa-drop) -->
+              <g class="oa oa-drop">
+                <g transform="rotate(12 36 20)">
+                  <rect x="20" y="14" width="32" height="10" rx="2.5" fill="#f2e7ce"/>
+                  <rect x="20" y="20.5" width="32" height="3.5" fill="#ff6b4a" opacity="0.85"/>
+                </g>
+              </g>
+              <path d="M25 31 v7 M36 33 v9 M47 31 v7" fill="none" stroke="#f2e7ce" stroke-width="2" stroke-dasharray="3 3.5" opacity="0.65" stroke-linecap="round"/>
+            </svg>
+            <div><b>落ちる床</b><p>乗ると 落ちる (しばらくして 戻る)</p></div>
+          </div>
+          <div class="obs-item">
+            <svg class="obs-fig" viewBox="0 0 72 48" aria-hidden="true">
+              <rect x="8" y="40" width="56" height="3.5" rx="1.75" fill="#0e3b43"/>
+              <!-- I68 3周目 (回 202): 壁を 横から 出し入れする (oa-push) -->
+              <g class="oa oa-push">
+                <rect x="40" y="12" width="24" height="28" rx="3" fill="#ff6b4a"/>
+                <path d="M44 36 L60 18 M52 38 L64 24" stroke="#f2e7ce" stroke-width="3.2" opacity="0.85" stroke-linecap="round"/>
+              </g>
+              <path d="M36 26 H16 M16 26 l6 -5 M16 26 l6 5" fill="none" stroke="#ffc24b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <div><b>押し出す壁</b><p>横から 出てきて 押す</p></div>
+          </div>
+          <div class="obs-item">
+            <svg class="obs-fig" viewBox="0 0 72 48" aria-hidden="true">
+              <rect x="10" y="8" width="4.5" height="34" rx="2" fill="#0e3b43"/>
+              <rect x="57.5" y="8" width="4.5" height="34" rx="2" fill="#0e3b43"/>
+              <rect x="8" y="5" width="56" height="5.5" rx="2.5" fill="#0e3b43"/>
+              <circle cx="36" cy="7.75" r="2.2" fill="#ffc24b"/>
+              <path d="M20.6 27.4 A24 24 0 0 0 51.4 27.4" fill="none" stroke="#7056d6" stroke-width="1.6" stroke-dasharray="4 4" opacity="0.7"/>
+              <!-- I68 3周目 (回 202): 吊り綱と 石を 振り子に 揺らす (oa-swing) -->
+              <g class="oa oa-swing">
+                <line x1="36" y1="9" x2="26.5" y2="29.5" stroke="#f2e7ce" stroke-width="2.2"/>
+                <circle cx="25.5" cy="32" r="6.5" fill="#ff6b4a"/>
+                <circle cx="23.5" cy="30" r="1.8" fill="#f2e7ce" opacity="0.8"/>
+              </g>
+            </svg>
+            <div><b>振り石</b><p>上空から 吊るされた 石が 振り子に 揺れる</p></div>
+          </div>
+          <div class="obs-item">
+            <svg class="obs-fig" viewBox="0 0 72 48" aria-hidden="true">
+              <rect x="6" y="38" width="60" height="4" rx="2" fill="#0e3b43"/>
+              <ellipse cx="20" cy="38" rx="7.5" ry="2.8" fill="none" stroke="#ff6b4a" stroke-width="1.8" opacity="0.9"/>
+              <ellipse cx="52" cy="38" rx="7.5" ry="2.8" fill="none" stroke="#ff6b4a" stroke-width="1.8" opacity="0.9"/>
+              <!-- I68 3周目 (回 202): 柱を 突き出す/隠す (oa-pop)・
+                   右の 予兆は 同じ 拍で 明滅する (oa-ghost) -->
+              <g class="oa oa-pop">
+                <rect x="14.5" y="12" width="11" height="26" rx="2.5" fill="#ff6b4a"/>
+                <rect x="14.5" y="18" width="11" height="4" fill="#f2e7ce" opacity="0.85"/>
+                <rect x="14.5" y="28" width="11" height="4" fill="#f2e7ce" opacity="0.85"/>
+              </g>
+              <rect class="oa oa-ghost" x="46.5" y="30" width="11" height="8" rx="2.5" fill="#ff6b4a" opacity="0.55"/>
+              <path d="M20 8 v-4 M12.5 10.5 l-3 -3 M27.5 10.5 l3 -3" stroke="#ffc24b" stroke-width="2" stroke-linecap="round" fill="none"/>
+            </svg>
+            <div><b>泉柱</b><p>道から 周期で 突き出す 石の柱 (跳び越えるか 下がるまで 待つ)</p></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- I68 2周目 (回 172): 分かれ道と 目印 — ゲームの 仕組みで
+           説明が 无かった 2つ。(1) 分かれ道 (I47): 危ない=近い /
+           安全=遠い・看板あり。(2) 自分の 目印 (I45): 光の輪で 囲まれた
+           走り手が 自分。絵の 色は 5色の 組み のみ (test-palette-usage)。 -->
+      <div class="help-h">分かれ道と 目印</div>
+      <div class="help-tips">
+        <div class="tip-item">
+          <svg class="tip-fig" viewBox="0 0 72 48" aria-hidden="true">
+            <rect x="33.5" y="10" width="5" height="32" rx="2" fill="#0e3b43"/>
+            <circle cx="36" cy="8.5" r="2.6" fill="#ffc24b"/>
+            <path d="M33 16 H14 M14 16 l5.5 -5 M14 16 l5.5 5" fill="none" stroke="#ff6b4a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M39 26 H62 M62 26 l-5.5 -5 M62 26 l-5.5 5" fill="none" stroke="#f2e7ce" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <rect x="8" y="38" width="56" height="3.5" rx="1.75" fill="#0e3b43" opacity="0.6"/>
+          </svg>
+          <div><b>分かれ道</b><p>危ない 道は 近い ・ 安全な 道は 遠い。
+            看板が 立つ — 選ぶのは 自分。</p></div>
+        </div>
+        <div class="tip-item">
+          <svg class="tip-fig" viewBox="0 0 72 48" aria-hidden="true">
+            <ellipse cx="36" cy="24" rx="24" ry="7" fill="none" stroke="#ffc24b" stroke-width="2" opacity="0.9"/>
+            <ellipse cx="36" cy="24" rx="15" ry="13" fill="none" stroke="#ffc24b" stroke-width="1.6" opacity="0.55" transform="rotate(-22 36 24)"/>
+            <circle cx="36" cy="24" r="5" fill="#ffc24b"/>
+            <circle cx="36" cy="24" r="2" fill="#ffefd0"/>
+            <circle cx="57" cy="20" r="2.2" fill="#ffefd0"/>
+          </svg>
+          <div><b>自分の 目印</b><p>光の輪で 囲まれた 走り手が あなただ
+            — 24人の 群れでも 一目で 分かる。</p></div>
+        </div>
+      </div>
+      <div class="help-close"><span class="keycap">Esc</span> か <span class="keycap">Enter</span> で もどる</div>
+    </div>
+  </div>
+
+  <!-- ゲームの終わりの画面 (I36: 成績の表 + Enter か クリックで やり直し) -->
+  <div id="gameover" class="screen hidden">
+    <div class="title-panel">
+      <div id="go-result">—you</div>
+      <div id="go-sub"></div>
+      <div id="go-stats" class="hidden"></div>
+      <div id="go-best" class="hidden"></div>
+      <!-- I63 3周目 (回 197): 「もう一度 あそぶ」の 見える取っ手 —
+           画面全体の クリックは 従来どおり だが、きんいろの 脈動する
+           ボタン (タイトルメニューと 同じ形) で 「ここを 押せば
+           再開」を 一目で 分かるように。キーボードでは Tab で
+           focused に して Enter/Space で 押せる。 -->
+      <button type="button" class="menu-item go-replay" id="go-replay">もういちど あそぶ</button>
+      <div class="title-start go-hint">Enter か クリック で やり直し</div>
+    </div>
+  </div>
+
+  <!-- I64 (回 138): 一時停止画面 — Esc で 止める。時間と 走り手が
+       止まり、後ろの 場面が 見える (.screen の 薄い 膜)。メニュー:
+       つづける / タイトルにもどる (矢印+Enter か マウス・Esc は すぐ
+       つづける)。main.js の pauseGame / resumeGame / backToTitle が 動かす。
+       I64 2周目 (回 168): #pause-info に 止まった 瞬間の ラウンドと
+       残り時間を 表示 (ui.js の showPause(info))。
+       I64 3周目 (回 198): #pause-info2 に コース名・のこり走り手・
+       いまの 順位を 一行 追加 (止まった 瞬間の 値)。 -->
+  <div id="pause" class="screen hidden" role="dialog" aria-label="いちじていし">
+    <div class="title-panel">
+      <div id="pause-title">いちじていし</div>
+      <div id="pause-sub">じかんも しもどうも とまって います</div>
+      <div id="pause-info"></div>
+      <div id="pause-info2"></div>
+      <div id="pause-menu" class="title-menu" role="menu" aria-label="いちじていしメニュー">
+        <button type="button" class="menu-item sel" id="pause-resume" data-act="resume" role="menuitem">つづける</button>
+        <button type="button" class="menu-item" id="pause-totitle" data-act="totitle" role="menuitem">タイトルにもどる</button>
+      </div>
+      <div class="title-start"><span class="keycap">Esc</span> で つづける</div>
+    </div>
+  </div>
+</div>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>

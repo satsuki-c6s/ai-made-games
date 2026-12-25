@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>風車谷ドリフト杯</title>
+<style>
+  :root {
+    --sora: #4a9fd8; --midori: #4caf50; --chairo: #9a6a3f;
+    --shiro: #f4eede; --kin: #e0a83c;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0b2233; }
+  body { font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif; }
+  #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+  .overlay {
+    position: fixed; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    color: var(--shiro); text-shadow: 0 2px 8px rgba(20,40,20,.55);
+    pointer-events: none; user-select: none;
+  }
+  .hidden { display: none !important; }
+
+  /* タイトル (I16): 題字は canvas・コースの選び方はカード 3 枚 */
+  #title-canvas { width: min(92vw, 880px); height: auto; display: block; }
+  #title .sub { margin-top: 12px; font-size: clamp(14px, 2vw, 20px); color: #fdf8ea; opacity: .95; }
+  #title-courses { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px;
+    margin-top: 24px; pointer-events: auto; }
+  .course-card { width: 176px; padding: 12px 10px 10px; border-radius: 12px;
+    background: rgba(22,44,24,.5); border: 2px solid rgba(244,238,222,.4);
+    cursor: pointer; transition: transform .15s ease, border-color .15s ease, background .15s ease; }
+  .course-card canvas { width: 150px; height: 96px; display: block; margin: 0 auto 6px; }
+  .cc-name { font-size: 17px; font-weight: 800; color: var(--shiro); }
+  .cc-info { font-size: 12px; color: rgba(244,238,222,.78); margin-top: 3px; line-height: 1.4; }
+  .course-card.sel { border-color: var(--kin); background: rgba(58,78,30,.6);
+    transform: translateY(-4px) scale(1.04); box-shadow: 0 8px 20px rgba(0,0,0,.35); }
+  .course-card.sel .cc-name { color: var(--kin); }
+  #title .start { margin-top: 24px; font-size: clamp(16px, 2.2vw, 24px); font-weight: 700;
+    color: var(--kin); animation: pulse 1.6s ease-in-out infinite; }
+  #title .help { margin-top: 10px; font-size: clamp(12px, 1.5vw, 15px);
+    color: rgba(244,238,222,.82); }
+  @keyframes pulse { 0%,100% { opacity: .55; } 50% { opacity: 1; } }
+
+  /* カウント */
+  #countdown { font-size: clamp(90px, 22vw, 240px); font-weight: 900; color: var(--kin);
+    text-shadow: 0 4px 0 var(--chairo), 0 10px 40px rgba(0,0,0,.4); }
+
+  /* 結果 (I24): 順位表 + 自分の行を光らせる + コースの選び方 */
+  #result h2 { font-size: clamp(28px, 5vw, 56px); color: var(--kin);
+    text-shadow: 0 3px 0 var(--chairo); margin-bottom: 6px; }
+  #result-course { margin-bottom: 14px; font-size: clamp(13px, 1.8vw, 18px);
+    color: rgba(244,238,222,.85); }
+  #result table { border-collapse: collapse; font-size: clamp(13px, 1.8vw, 19px);
+    background: rgba(25,50,25,.55); border-radius: 12px; overflow: hidden; }
+  #result td, #result th { padding: 6px 18px; }
+  #result th { color: var(--shiro); opacity: .8; font-weight: 600; border-bottom: 1px solid rgba(244,238,222,.35); }
+  #result tr.me td { color: var(--kin); font-weight: 800; background: rgba(224,168,60,.20); }
+  #result tr.me td:first-child { box-shadow: inset 3px 0 0 var(--kin); }
+  #result td.res-rank { font-weight: 900; font-size: 1.15em; }
+  #result td.res-rank.r1 { color: var(--kin); }
+  #result td.res-rank.r2 { color: #e9e5d9; }
+  #result td.res-rank.r3 { color: #c98f5a; }
+  .res-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%;
+    margin-right: 8px; vertical-align: -1px; border: 1px solid rgba(244,238,222,.6); }
+  /* 未ゴールの推定時間 (I11 深化): 「≈」付き・やや薄く斜体で正確さの差を伝える */
+  #result td.res-est { opacity: .72; font-style: italic; }
+  /* 1 位からの差 (I11 深化): 時間は実測、差は薄めの小さい字 */
+  #result td.res-gap { opacity: .8; font-size: .92em; }
+  #result-courses { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px;
+    margin-top: 18px; pointer-events: auto; }
+  #result-courses .course-card { width: 138px; padding: 8px 8px 6px; }
+  #result-courses .course-card canvas { width: 118px; height: 70px; margin-bottom: 4px; }
+  #result-courses .cc-name { font-size: 14px; }
+  #result .again { margin-top: 16px; font-size: clamp(14px, 2vw, 22px); color: var(--shiro); }
+
+  /* HUD (半透明の地は 5 色の組みの「みどり」を暗くした色) */
+  #hud { position: fixed; inset: 0; pointer-events: none; color: var(--shiro);
+    font-size: 15px; user-select: none; }
+  .panel { position: absolute; background: rgba(22,44,24,.5);
+    border: 1px solid rgba(244,238,222,.45); border-radius: 10px; padding: 8px 14px;
+    text-shadow: 0 1px 3px rgba(0,0,0,.5); }
+  #hud-info { top: 14px; left: 14px; font-size: 16px; line-height: 1.55; }
+  #hud-info b { color: var(--kin); font-size: 20px; }
+  #hud-pos-row { display: flex; align-items: baseline; gap: 4px; line-height: 1; margin-bottom: 4px; }
+  #hud-pos { font-size: 46px; font-weight: 900; color: var(--kin);
+    text-shadow: 0 2px 0 var(--chairo), 0 4px 14px rgba(0,0,0,.45); }
+  #hud-pos-row .unit { font-size: 18px; font-weight: 700; color: var(--shiro); }
+  /* 順位の光 (I09): 順位が変わったコマに 0.8 秒 (ui.js の tick が消す)。
+     上がれば白熱 (fff6e0 + 光輪)・下がればしろの地 */
+  #hud-pos-row.glow-up #hud-pos { color: #fff6e0;
+    text-shadow: 0 2px 0 var(--chairo), 0 0 12px rgba(255,246,224,.95), 0 0 26px rgba(255,246,224,.5); }
+  #hud-pos-row.glow-down #hud-pos { color: #f4eede;
+    text-shadow: 0 2px 0 var(--chairo), 0 0 10px rgba(244,238,222,.6); }
+  /* 最終周の札 (I09): 3 周目だけ立つ金の札 (中央の大きな知らせと併用) */
+  .lap-tag { display: inline-block; margin-left: 8px; padding: 1px 9px; border-radius: 7px;
+    background: var(--kin); color: #24331a; font-weight: 800; font-size: 13px;
+    text-shadow: none; vertical-align: 2px; }
+  #hud-speed { bottom: 14px; left: 14px; display: flex; flex-direction: column;
+    align-items: center; gap: 2px; }
+  #hud-speed-num { font-size: 14px; color: rgba(244,238,222,.9); }
+  #hud-speed-num b { font-size: 24px; color: var(--kin); }
+  /* ドリフトの段のランプ (I04): 滑った時間で 3 段に灯る (金 → 橙 → 白熱) */
+  #hud-drift { display: flex; gap: 7px; height: 11px; align-items: center; }
+  #hud-drift .pip { width: 9px; height: 9px; border-radius: 50%;
+    background: rgba(244,238,222,.15); border: 1px solid rgba(244,238,222,.35); }
+  #hud-drift .pip.on.s1 { background: #e0a83c; box-shadow: 0 0 6px rgba(224,168,60,.8); }
+  #hud-drift .pip.on.s2 { background: #ff8a3c; box-shadow: 0 0 6px rgba(255,138,60,.85); }
+  #hud-drift .pip.on.s3 { background: #fff6e0; box-shadow: 0 0 8px rgba(255,246,224,.95); }
+  /* 道具枠は右下 (左下は速さの針・画面中央下はカートが映るので重ねない) */
+  #hud-item { bottom: 14px; right: 14px;
+    width: 88px; height: 100px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 2px;
+    font-size: 12px; color: rgba(244,238,222,.9); }
+  #hud-item-name { white-space: nowrap; }
+  /* 効いている時間の道具 (I09): 帆 3 秒・盾 6 秒の残り (金の残り時間の輪は
+     アイコンの canvas に描く)。枠の高さからみえないように font-size を小さく */
+  #hud-item-time { font-size: 11px; font-weight: 700; color: var(--kin); white-space: nowrap; }
+  #minimap { position: absolute; top: 14px; right: 14px; width: 150px; height: 150px;
+    background: rgba(25,50,25,.45); border: 1px solid rgba(244,238,222,.4); border-radius: 10px; }
+  #msg { position: absolute; top: 34%; left: 50%; transform: translate(-50%,-50%);
+    font-size: clamp(24px, 4vw, 44px); font-weight: 800; color: var(--kin);
+    text-shadow: 0 3px 0 var(--chairo), 0 8px 30px rgba(0,0,0,.4); }
+
+  /* 短い知らせの積み重ね (I32): 画面上部中央・縦に積む (重ならない)・すぐ消える。
+     #hud の外 (body の直接の子) に置く: ゴールの知らせは結果の画面でも読めるように。
+     四隅の HUD パネルと中央の #msg (34%) とは重ねない位置。 */
+  #toasts { position: fixed; top: 9%; left: 50%; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    pointer-events: none; user-select: none; z-index: 5; }
+  .toast { padding: 5px 16px; border-radius: 999px;
+    background: rgba(22,44,24,.62); border: 1px solid rgba(244,238,222,.5);
+    font-size: clamp(15px, 2vw, 21px); font-weight: 700; color: var(--shiro);
+    text-shadow: 0 1px 3px rgba(0,0,0,.55); white-space: nowrap;
+    animation: toastIn .15s ease-out;
+    transition: opacity .25s ease, transform .25s ease; }
+  .toast.out { opacity: 0; transform: translateY(-8px); }
+  @keyframes toastIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="hud-info" class="panel">
+    <div id="hud-pos-row"><span id="hud-pos">1</span><span class="unit">位</span></div>
+    周 <b id="hud-lap">1</b>/3 ・ 時間 <span id="hud-time">0:00.0</span><span id="hud-lap-tag" class="lap-tag hidden">最終周</span>
+  </div>
+  <div id="hud-speed" class="panel">
+    <canvas id="hud-speed-canvas" width="132" height="72"></canvas>
+    <div id="hud-speed-num"><b id="hud-speed-v">0</b> km/h</div>
+    <div id="hud-drift" title="ドリフトの段"><span class="pip" id="hud-drift-pip-0"></span><span class="pip" id="hud-drift-pip-1"></span><span class="pip" id="hud-drift-pip-2"></span></div>
+  </div>
+  <div id="hud-item" class="panel">
+    <canvas id="hud-item-canvas" width="56" height="56"></canvas>
+    <span id="hud-item-name">道具 なし</span>
+    <span id="hud-item-time" class="hidden"></span>
+  </div>
+  <canvas id="minimap" width="150" height="150"></canvas>
+  <div id="msg" class="hidden"></div>
+</div>
+
+<!-- 短い知らせの積み重ね (I32): 道具の拾う/使う/当たる・抜いた/抜かれた・ゴール -->
+<div id="toasts"></div>
+
+<div id="title" class="overlay">
+  <canvas id="title-canvas" width="1400" height="300"></canvas>
+  <div class="sub">昼の谷を、8 台のカートで 3 周。コースを選んで駆け抜けよう。</div>
+  <div id="title-courses"></div>
+  <div class="start">Enter かクリックでスタート</div>
+  <div class="help">← → でコースの切り替え ・ W アクセル ・ A D 曲がる ・ Shift ドリフト ・ E 道具</div>
+</div>
+
+<div id="countdown" class="overlay hidden"></div>
+
+<div id="result" class="overlay hidden">
+  <h2 id="result-title">ゴール！</h2>
+  <div id="result-course"></div>
+  <table id="result-table"></table>
+  <div id="result-courses"></div>
+  <div class="again">Enter かクリックでもう一度 ・ ← → で別のコース</div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+    "three": "./vendor/three/three.module.js",
+    "three/addons/": "./vendor/three/addons/"
+} }
+</script>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>

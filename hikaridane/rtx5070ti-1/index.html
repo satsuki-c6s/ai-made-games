@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>光だねの庭</title>
+    <style>
+        body {
+            background-color: #1a1a2e;
+            color: #e0e0e0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            overflow: hidden;
+        }
+        #game-container {
+            position: relative;
+            width: 480px;
+            height: 320px;
+            background-color: #0f0f1a;
+            border: 4px solid #333;
+            border-radius: 8px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+        canvas {
+            display: block;
+            border-radius: 4px;
+        }
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .overlay {
+            pointer-events: auto;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 20px;
+            border-radius: 15px;
+            text-align: center;
+            width: 240px;
+        }
+        h1 { margin: 0 0 20px 0; font-size: 24px; color: #fff; text-shadow: 0 0 10px #fff; }
+        button {
+            padding: 10px 20px;
+            font-size: 18px;
+            cursor: pointer;
+            background: #4e4e8e;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            transition: background 0.2s;
+        }
+        button:hover { background: #6e6ebf; }
+        #stats {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+            font-size: 18px;
+            text-shadow: 1px 1px 2px #000;
+        }
+        .hidden { display: none !important; }
+        #best-display { margin-top: 10px; font-size: 14px; color: #aaa; }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <canvas id="field" width="480" height="320"></canvas>
+        
+        <div id="stats" class="hidden">
+            <div id="score-disp">点数: 0</div>
+            <div id="time-disp">残り: 30.0s</div>
+        </div>
+
+        <div id="ui-layer">
+            <!-- Title Screen -->
+            <div id="title-screen" class="overlay">
+                <h1>光だねの庭</h1>
+                <button id="start-btn">はじめる</button>
+                <div id="best-display">最高点: 0</div>
+            </div>
+
+            <!-- Over Screen -->
+            <div id="over-screen" class="overlay hidden">
+                <h1>おわり</h1>
+                <div style="font-size: 20px; margin-bottom: 10px;">
+                    結果: <span id="final-score">0</span>
+                    <div id="new-record" style="color: #ffd700; font-weight: bold; font-size: 16px; height: 20px;"></div>
+                </div>
+                <button id="retry-btn">もういちど</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+(function() {
+    const canvas = document.getElementById('field');
+    const ctx = canvas.getContext('2d');
+    const startBtn = document.getElementById('start-btn');
+    const retryBtn = document.getElementById('retry-btn');
+    const titleScreen = document.getElementById('title-screen');
+    const overScreen = document.getElementById('over-screen');
+    const statsDiv = document.getElementById('stats');
+    const scoreDisp = document.getElementById('score-disp');
+    const timeDisp = document.getElementById('time-disp');
+    const finalScoreDisp = document.getElementById('final-score');
+    const newRecordDisp = document.getElementById('new-record');
+    const bestDisp = document.getElementById('best-display');
+
+    // Game State
+    let _state = 'title'; 
+    let _score = 0;
+    let _timeLeft = 30;
+    let _best = parseInt(localStorage.getItem('hikidane_best')) || 0;
+    let _player = { x: 240, y: 160 };
+    let _seeds = [];
+    let _flowers = []; 
+    let keys = {};
+    let lastTimestamp = 0;
+
+    bestDisp.textContent = `最高点: ${_best}`;
+
+    // Input
+    window.addEventListener('keydown', (e) => {
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+            e.preventDefault();
+        }
+        keys[e.key] = true;
+    });
+    window.addEventListener('keyup', (e) => {
+        keys[e.key] = false;
+    });
+
+    function createSeed(excludePlayer = null) {
+        let x, y, dist;
+        let attempts = 0;
+        do {
+            x = Math.random() * (460 - 20) + 20;
+            y = Math.random() * (300 - 20) + 20;
+            if (excludePlayer) {
+                dist = Math.hypot(x - excludePlayer.x, y - excludePlayer.y);
+            } else {
+                dist = 0;
+            }
+            attempts++;
+        } while (dist < 60 && attempts < 100);
+
+        const kind = (Math.random() < 0.2) ? 'gold' : 'normal';
+        return { x, y, kind };
+    }
+
+    function initGame() {
+        _state = 'playing';
+        _score = 0;
+        _timeLeft = 30;
+        _player = { x: 240, y: 160 };
+        _seeds = [];
+        _flowers = [];
+        for (let i = 0; i < 3; i++) {
+            _seeds.push(createSeed());
+        }
+        titleScreen.classList.add('hidden');
+        startBtn.classList.add('hidden');
+        overScreen.classList.add('hidden');
+        retryBtn.classList.add('hidden');
+        newRecordDisp.textContent = "";
+        statsDiv.classList.remove('hidden');
+    }
+
+    function gameOver() {
+        _state = 'over';
+        let isNewRecord = false;
+        if (_score > _best) {
+            _best = _score;
+            localStorage.setItem('hikidane_best', _best);
+            isNewRecord = true;
+        }
+        finalScoreDisp.textContent = _score;
+        newRecordDisp.textContent = isNewRecord ? "新記録！" : "";
+        overScreen.classList.remove('hidden');
+        retryBtn.classList.remove('hidden');
+        statsDiv.classList.add('hidden');
+    }
+
+    function tick(ms) {
+        if (_state !== 'playing') return;
+
+        // Time
+        _timeLeft -= ms / 1000;
+        if (_timeLeft <= 0) {
+            _timeLeft = 0;
+            gameOver();
+            return;
+        }
+
+        // Speed
+        let speed = 160;
+        if (_score >= 5 && _score <= 9) speed = 200;
+        if (_score >= 10) speed = 240;
+
+        // Movement
+        let dx = 0;
+        let dy = 0;
+        if (keys['ArrowLeft']) dx -= 1;
+        if (keys['ArrowRight']) dx += 1;
+        if (keys['ArrowUp']) dy -= 1;
+        if (keys['ArrowDown']) dy += 1;
+
+        if (dx !== 0 || dy !== 0) {
+            const mag = Math.hypot(dx, dy);
+            const moveDist = speed * (ms / 1000);
+            _player.x += (dx / mag) * moveDist;
+            _player.y += (dy / mag) * moveDist;
+        }
+
+        // Boundary
+        _player.x = Math.max(12, Math.min(468, _player.x));
+        _player.y = Math.max(12, Math.min(308, _player.y));
+
+        // Collision
+        const isNightDawn = _timeLeft <= 5;
+        for (let i = 0; i < _seeds.length; i++) {
+            const s = _seeds[i];
+            const dist = Math.hypot(_player.x - s.x, _player.y - s.y);
+            if (dist <= 20) {
+                let points = (s.kind === 'gold') ? 3 : 1;
+                if (isNightDawn) points *= 2;
+                _score += points;
+
+                if (s.kind === 'gold') {
+                    _timeLeft = Math.min(30, _timeLeft + 2);
+                }
+
+                _flowers.push({ 
+                    x: s.x, 
+                    y: s.y, 
+                    color: s.kind === 'gold' ? '#ffd700' : '#ffffff' 
+                });
+
+                _seeds[i] = createSeed(_player);
+            }
+        }
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Flowers
+        _flowers.forEach(f => {
+            ctx.fillStyle = f.color;
+            ctx.beginPath();
+            ctx.arc(f.x, f.y, 3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = f.color;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(f.x - 5, f.y); ctx.lineTo(f.x + 5, f.y);
+            ctx.moveTo(f.x, f.y - 5); ctx.lineTo(f.x, f.y + 5);
+            ctx.stroke();
+        });
+
+        // Seeds
+        _seeds.forEach(s => {
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = s.kind === 'gold' ? '#ffd700' : '#fff';
+            ctx.fillStyle = s.kind === 'gold' ? '#ffd700' : '#fff';
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+        });
+
+        // Player
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = '#00ffff';
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(_player.x, _player.y, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        // UI update
+        if (_state === 'playing') {
+            scoreDisp.textContent = `点数: ${_score}`;
+            timeDisp.textContent = `残り: ${_timeLeft.toFixed(1)}s`;
+            timeDisp.style.color = (_timeLeft <= 5) ? '#ff4d4d' : '#fff';
+        }
+    }
+
+    function loop(timestamp) {
+        if (!lastTimestamp) lastTimestamp = timestamp;
+        const delta = timestamp - lastTimestamp;
+        lastTimestamp = timestamp;
+
+        if (_state === 'playing' && delta > 0) {
+            tick(delta);
+        }
+        draw();
+        requestAnimationFrame(loop);
+    }
+
+    // API
+    window.__game = {
+        get state() { return _state; },
+        get score() { return _score; },
+        get timeLeft() { return _timeLeft; },
+        get best() { return _best; },
+        get player() { return { x: _player.x, y: _player.y }; },
+        get seeds() { return _seeds.map(s => ({...s})); },
+        tick(ms) { tick(ms); },
+        setSeeds(list) { _seeds = list; }
+    };
+
+    startBtn.addEventListener('click', initGame);
+    retryBtn.addEventListener('click', initGame);
+
+    requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

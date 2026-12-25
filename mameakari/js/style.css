@@ -1,0 +1,506 @@
+/* まめあかりと五つの蔵 - UI */
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #16211b; }
+body {
+  font-family: 'Hiragino Maru Gothic ProN', 'BIZ UDPGothic', 'Yu Gothic UI', 'Meiryo', sans-serif;
+  font-weight: 700;
+  color: #fff6e0;
+  -webkit-user-select: none; user-select: none;
+  touch-action: manipulation;
+}
+#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+/* I26: 模型のしっごう — 中心は明るく、四隅だけを少し暗くして奥行きを見せる。
+   暗さは控えめ (平均 60〜170 の下 limit を壊さない)。クリックは素通り。 */
+#vignette {
+  position: fixed; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 76% 70% at 50% 46%,
+    rgba(0, 0, 0, 0) 52%,
+    rgba(10, 12, 10, 0.08) 78%,
+    rgba(8, 10, 9, 0.18) 100%);
+}
+#ui { position: fixed; inset: 0; pointer-events: none; }
+#ui .screen, #ui button { pointer-events: auto; }
+
+.screen {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 18px; text-align: center;
+}
+.hidden { display: none !important; }
+
+h1 {
+  font-size: clamp(30px, 6vw, 64px);
+  color: #ffe9a8;
+  text-shadow: 0 3px 0 #5a3d19, 0 0 18px rgba(255, 190, 80, 0.35), 2px 0 0 #5a3d19, -2px 0 0 #5a3d19, 0 -2px 0 #5a3d19;
+  letter-spacing: 0.06em;
+}
+h2 {
+  font-size: clamp(24px, 4.5vw, 44px);
+  color: #ffe9a8;
+  text-shadow: 0 3px 0 #5a3d19, 2px 0 0 #5a3d19, -2px 0 0 #5a3d19, 0 -2px 0 #5a3d19;
+}
+.sub {
+  font-size: clamp(14px, 2.2vw, 22px);
+  color: #e8f2d8;
+  text-shadow: 0 2px 0 rgba(20, 40, 25, 0.8);
+}
+#win-stars {
+  font-size: clamp(34px, 6vw, 60px);
+  color: #ffd23e;
+  text-shadow: 0 3px 0 #7a4d10, 0 0 22px rgba(255, 210, 62, 0.5);
+  letter-spacing: 0.15em;
+}
+/* I19: 成功の星 (1 個ずつはねて出る。transform は main.js が毎帧更新) */
+.win-star {
+  display: inline-block;
+  transform-origin: 50% 60%;
+}
+.win-star.dim { opacity: 0.28; }
+#win-hint {
+  font-size: clamp(12px, 1.8vw, 17px);
+  color: #cfe0c0;
+  opacity: 0.85;
+}
+
+/* I32: 全部おわりの合計の星 (win-stars より少し小さく) と蔵ごとの内訳 */
+#ac-stars {
+  font-size: clamp(28px, 5vw, 52px);
+  color: #ffd23e;
+  text-shadow: 0 3px 0 #7a4d10, 0 0 22px rgba(255, 210, 62, 0.5);
+  letter-spacing: 0.08em;
+}
+#ac-detail { opacity: 0.9; }
+
+/* ---- タイトルのロゴ (I18) ----
+   木の札 (蔵の札) に題をのせ、上にまめあかりの svg が座る。
+   明滅はしない (ART)。札は少し傾けて手造りの感じ。 */
+#logo {
+  display: flex; flex-direction: column; align-items: center;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.45));
+  position: relative;
+}
+/* I18 2周目: ロゴの後ろに やわらかい暖色の光 (静的。明滅ではない)。
+   後ろの場面のごちゃごちゃした所でも 題が読めるように。 */
+#logo::before {
+  content: '';
+  position: absolute; left: 50%; top: 44%;
+  width: 160%; height: 130%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(ellipse at 50% 50%,
+    rgba(255, 214, 140, 0.15), rgba(255, 214, 140, 0) 66%);
+  pointer-events: none;
+  z-index: -1;
+}
+/* I18 2周目: 灯りのハローが ゆっくり呼吸する (ゲームの灯りと同じ ゆるり) */
+#logo-hero .lg-glow { animation: lg-breathe 4.6s ease-in-out infinite; }
+@keyframes lg-breathe {
+  0%, 100% { opacity: 0.85; }
+  50% { opacity: 1; }
+}
+/* I18 2周目: 五つの蔵の灯り (札の下のひもの 5 個。蔵ごとの色・稍稍づらして吊るす) */
+#logo-lanterns {
+  display: flex; gap: 30px; margin-top: 12px;
+}
+#logo-lanterns .ll {
+  width: 15px; height: 15px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff6e0, var(--c) 58%, rgba(20, 12, 6, 0.55));
+  box-shadow: 0 0 12px var(--c), 0 2px 3px rgba(0, 0, 0, 0.45);
+}
+#logo-lanterns .ll:nth-child(even) { margin-top: 6px; }
+#logo-lanterns .l1 { --c: #6f9f5f; }  /* 苔の蔵 */
+#logo-lanterns .l2 { --c: #a8cfe0; }  /* 氷室の蔵 */
+#logo-lanterns .l3 { --c: #d08a5a; }  /* からくりの蔵 */
+#logo-lanterns .l4 { --c: #b39ddb; }  /* 砂時計の蔵 */
+#logo-lanterns .l5 { --c: #e06a50; }  /* 火の山の蔵 */
+#logo-hero {
+  margin-bottom: -26px;   /* 札の上縁に座らせる (札が後ろに隠してのぞむ形) */
+  animation: logo-float 4.2s ease-in-out infinite;
+}
+@keyframes logo-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+#title-plaque {
+  position: relative;
+  padding: 16px 52px 22px;
+  background: linear-gradient(#96703f, #6b4a2a 58%, #5d3f22);
+  border: 4px solid #452c14;
+  border-radius: 26px;
+  box-shadow:
+    0 7px 0 #33200e,
+    0 16px 30px rgba(0, 0, 0, 0.4),
+    inset 0 2px 0 rgba(255, 235, 200, 0.28),
+    inset 0 -4px 0 rgba(0, 0, 0, 0.22);
+  transform: rotate(-1.2deg);
+}
+/* 札に打ちられた金の大根 (左した) */
+#title-plaque .stud {
+  position: absolute; top: 50%; width: 15px; height: 15px; margin-top: -8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffe9a8, #c98f1e 60%, #7a4d10);
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.5);
+}
+#title-plaque .stud.left { left: 13px; }
+#title-plaque .stud.right { right: 13px; }
+#title-kicker {
+  font-size: clamp(17px, 2.8vw, 30px);
+  color: #ffe9a8;
+  letter-spacing: 0.24em;
+  text-indent: 0.24em;   /* letter-spacing の分を中央に寄せる */
+  text-shadow: 0 2px 0 #452c14, 2px 0 0 #452c14, -2px 0 0 #452c14, 0 -2px 0 #452c14;
+}
+#title-plaque h1 {
+  font-size: clamp(40px, 8vw, 92px);
+  letter-spacing: 0.08em;
+  color: #ffd76a;
+  text-shadow:
+    0 4px 0 #452c14,
+    3px 0 0 #452c14, -3px 0 0 #452c14, 0 -3px 0 #452c14,
+    2px 2px 0 #452c14, -2px 2px 0 #452c14, 2px -2px 0 #452c14, -2px -2px 0 #452c14,
+    0 0 26px rgba(255, 190, 80, 0.4);
+}
+
+.round-btn {
+  font-family: inherit; font-weight: 700;
+  font-size: clamp(16px, 2.6vw, 26px);
+  color: #4a2f10;
+  background: linear-gradient(#ffd968, #f5a93c);
+  border: 3px solid #7a4d10;
+  border-radius: 999px;
+  padding: 12px 34px;
+  cursor: pointer;
+  box-shadow: 0 4px 0 #7a4d10, 0 8px 16px rgba(0,0,0,0.35);
+  transition: transform 0.08s;
+}
+.round-btn:hover { transform: translateY(-2px); }
+.round-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #7a4d10; }
+.round-btn.ghost {
+  color: #e8f2d8;
+  background: linear-gradient(#5d7a63, #40584a);
+  border-color: #24352a;
+  box-shadow: 0 4px 0 #24352a, 0 8px 16px rgba(0,0,0,0.35);
+}
+.round-btn.small { font-size: clamp(12px, 1.8vw, 17px); padding: 8px 20px; }
+
+.btn-row { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; }
+
+#hud {
+  position: absolute; top: 0; left: 0; right: 0;
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 8px; /* I29: 縦長の画面でもボタンがはみ出さない */
+  padding: 14px 18px;
+}
+#stage-name {
+  font-size: clamp(15px, 2.4vw, 24px);
+  color: #dff0d0;
+  text-shadow: 0 2px 0 rgba(20, 40, 25, 0.85);
+  background: rgba(22, 33, 27, 0.55);
+  border-radius: 999px;
+  padding: 8px 20px;
+}
+/* HUD の右側のボタン列 (I11: 一覧へ + やり直し。I29: 一時停止 + おと も) */
+#hud-btns { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+/* I29: 指での操作。HUD のボタンは 44 画素以上 (Apple の指の先より大きくしない) */
+#hud-btns .round-btn { min-height: 44px; min-width: 44px; }
+/* I17: 届いた宝の数 (届くとはねる)。真ん中。 */
+#gold-count {
+  font-size: clamp(14px, 2.2vw, 22px);
+  color: #ffd23e;
+  text-shadow: 0 2px 0 rgba(60, 40, 10, 0.85), 0 0 10px rgba(255, 210, 62, 0.35);
+  background: rgba(22, 33, 27, 0.55);
+  border-radius: 999px;
+  padding: 8px 18px;
+  transform-origin: 50% 50%;
+  white-space: nowrap;
+}
+
+/* ---- 面の一覧 (I11) ---- */
+#screen-select { justify-content: flex-start; padding: 3vh 2vw; gap: 12px; }
+#select-head { display: flex; align-items: center; gap: 18px; }
+#select-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  width: min(1150px, 96vw);
+  align-content: start;
+}
+.place-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.place-head {
+  font-size: clamp(13px, 1.9vw, 21px);
+  letter-spacing: 0.1em;
+  text-shadow: 0 2px 0 rgba(20, 40, 25, 0.85);
+  padding: 2px 0 4px;
+  border-bottom: 2px solid rgba(255, 246, 224, 0.25);
+}
+/* 蔵ごとの色 (ART: 苔=緑 / 氷室=青白木 / からくり=赤銅 / 砂時計=砂色紫 / 火の山=黒岩赤) */
+.p1 .place-head { color: #a8d8a0; } .p1 .stage-card { border-color: #4d7a58; }
+.p2 .place-head { color: #bcd8ea; } .p2 .stage-card { border-color: #5a7d9a; }
+.p3 .place-head { color: #e8b090; } .p3 .stage-card { border-color: #a05a3c; }
+.p4 .place-head { color: #d8c8f0; } .p4 .stage-card { border-color: #8a7a58; }
+.p5 .place-head { color: #f0a090; } .p5 .stage-card { border-color: #8a3a30; }
+
+.stage-card {
+  font-family: inherit; font-weight: 700;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 8px 6px;
+  color: #fff6e0;
+  background: rgba(22, 33, 27, 0.72);
+  border: 2px solid #517559;
+  border-radius: 16px;
+  cursor: pointer;
+  box-shadow: 0 3px 0 rgba(10, 20, 14, 0.6);
+  transition: transform 0.08s;
+}
+.stage-card:hover { transform: translateY(-2px); }
+.stage-card:active { transform: translateY(1px); }
+.sc-num { font-size: clamp(16px, 2.4vw, 26px); color: #ffe9a8; text-shadow: 0 2px 0 rgba(60, 40, 10, 0.7); }
+.sc-name {
+  font-size: clamp(10px, 1.35vw, 14px);
+  color: #dff0d0;
+  max-width: 100%;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sc-stars {
+  font-size: clamp(11px, 1.6vw, 17px);
+  color: #ffd23e;
+  letter-spacing: 0.12em;
+  text-shadow: 0 1px 0 rgba(60, 40, 10, 0.7);
+}
+/* まだ遊んでいない面: やわらかく光る縁 (ART: 一目で分かる) */
+.stage-card.fresh {
+  border-color: #ffd23e;
+  box-shadow: 0 0 14px rgba(255, 210, 62, 0.35), 0 3px 0 rgba(10, 20, 14, 0.6);
+}
+.stage-card.done { background: rgba(40, 58, 46, 0.82); }
+/* まだ無い面 (蔵 5): 暗くして押せないように */
+.stage-card.locked { opacity: 0.42; cursor: default; }
+.stage-card.locked:hover { transform: none; }
+.stage-card.locked .sc-name { color: #b8c4b0; }
+.stage-card.locked .sc-stars { color: #9aa892; }
+
+/* ---- I11 2周目: 進捗の行・蔵ごとの数・次に遊ぶ面の印 ---- */
+#select-progress {
+  font-size: clamp(12px, 1.7vw, 18px);
+  color: #ffe9a8;
+  letter-spacing: 0.06em;
+  text-shadow: 0 2px 0 rgba(60, 40, 10, 0.7);
+  white-space: nowrap;
+}
+#select-hint {
+  margin: 0;
+  font-size: clamp(11px, 1.5vw, 15px);
+  color: #cfe0c2;
+  opacity: 0.85;
+}
+.place-count {
+  font-size: 0.72em;
+  color: #fff6e0;
+  opacity: 0.8;
+  letter-spacing: 0.08em;
+}
+/* 次に遊ぶ面 (まだの面のうち一番前): やわらかい印 (明滅ではない・ART) */
+.stage-card.next {
+  border-color: #ffe9a8;
+  box-shadow: 0 0 18px rgba(255, 233, 168, 0.5), 0 3px 0 rgba(10, 20, 14, 0.6);
+}
+.stage-card.next .sc-num::after { content: ' ▶'; color: #ffd23e; }
+
+/* ---- I29: 縦長の画面 (指での操作) ----
+   一覧は狭い画面では 2 列にしてはみ出さない。遊ぶ画面の部屋は
+   fitCamera が縦横どっちも入るように計算するので、ここでは HUD と
+   文字を少し詰めるだけ。 */
+@media (max-width: 700px) {
+  #screen-select { overflow-y: auto; }
+  #select-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #stage-name { font-size: 13px; padding: 6px 12px; }
+  #gold-count { font-size: 13px; padding: 6px 12px; }
+  #hud-btns .round-btn.small { font-size: 12px; padding: 8px 12px; }
+}
+
+/* ---- I20: 失敗の画面 — 理由ごとに題とおどけの動きを変える ----
+   動きは transform だけ (明るさを変えない = 明滅しない。ART)。
+   fx- クラスは main.js の setPhase('lose') が理由ごとに付ける。 */
+#lose-title { display: inline-block; }
+#screen-lose.fx-lava-hero #lose-title { animation: lose-shake 0.5s ease-in-out 4; }
+#screen-lose.fx-rock-hero #lose-title { animation: lose-wobble 1.6s ease-in-out infinite; }
+#screen-lose.fx-lava-gold #lose-title { animation: lose-drip 2.2s ease-in-out infinite; }
+#screen-lose.fx-enemy-hero #lose-title { animation: lose-pop 1.1s ease-in-out 3; }
+#screen-lose.fx-stuck #lose-title { animation: lose-shrug 2.6s ease-in-out infinite; }
+/* くしゃみ (溶岩): ぱたぱた震えてすわる */
+@keyframes lose-shake {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  20% { transform: translate(-5px, 1px) rotate(-2.5deg); }
+  40% { transform: translate(5px, -2px) rotate(2.5deg); }
+  60% { transform: translate(-4px, 1px) rotate(-1.5deg); }
+  80% { transform: translate(3px, 0) rotate(1deg); }
+}
+/* めがぐるぐる (岩): よろよろ */
+@keyframes lose-wobble {
+  0%, 100% { transform: rotate(-5deg); }
+  50% { transform: rotate(5deg); }
+}
+/* とーけとーけ (宝が溶けた): したたーれてのびる */
+@keyframes lose-drip {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  50% { transform: translateY(7px) scaleY(1.1); }
+}
+/* どっきり (いたずら者): びっくりはねる */
+@keyframes lose-pop {
+  0%, 55%, 100% { transform: scale(1); }
+  25% { transform: scale(1.18); }
+}
+/* とまらない (stuck): 肩をすくめるようにゆっくり傾く */
+@keyframes lose-shrug {
+  0%, 100% { transform: rotate(-3deg) translateY(0); }
+  50% { transform: rotate(3deg) translateY(-3px); }
+}
+
+/* ---- I20 (2周目): 失敗画面のまめあかり自身のおどけ ----
+   題の動き (lose-*) に加え、小さなまめあかり (CSS のみ) が理由ごとにおどける。
+   動きは transform / opacity だけ (明るさを変えない = 明滅しない。ART)。
+   #screen-lose の fx-<reason> クラスで切り替える (main.js は無変更)。 */
+#lose-mame { width: 96px; height: 96px; position: relative; flex: none; }
+.lm-wrap { position: absolute; inset: 0; transform-origin: 50% 92%; }
+.lm-body {
+  position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%);
+  width: 52px; height: 62px;
+  border-radius: 50% 50% 46% 46% / 60% 60% 40% 40%;
+  background: radial-gradient(circle at 38% 30%, #ffedbb 0%, #ffd98a 55%, #eeb45f 100%);
+  box-shadow: 0 3px 0 rgba(90, 61, 25, 0.55), inset 0 -4px 6px rgba(160, 100, 30, 0.25);
+}
+.lm-lamp { /* 頭の上の小さな灯り (笠の代わり) */
+  position: absolute; left: 50%; top: 8px; transform: translateX(-50%);
+  width: 16px; height: 16px; border-radius: 50%;
+  background: radial-gradient(circle, #ffd23e 0%, rgba(255, 210, 62, 0.35) 55%, rgba(255, 210, 62, 0) 100%);
+}
+.lm-eye {
+  position: absolute; top: 17px; width: 12px; height: 15px; border-radius: 50%;
+  background: #fff8ea; box-shadow: inset 0 0 0 1px rgba(90, 61, 25, 0.35);
+}
+.lm-el { left: 10px; }
+.lm-er { right: 10px; }
+.lm-pupil {
+  position: absolute; left: 50%; top: 50%; width: 6px; height: 7px;
+  margin: -3px 0 0 -3px; border-radius: 50%; background: #3a2a14;
+}
+.lm-mouth {
+  position: absolute; left: 50%; top: 39px; transform: translateX(-50%);
+  width: 10px; height: 7px; border-radius: 0 0 10px 10px; background: #7a4d10;
+}
+.lm-cheek {
+  position: absolute; top: 33px; width: 9px; height: 5px; border-radius: 50%;
+  background: #ff9d7a; opacity: 0.45;
+}
+.lm-cl { left: 5px; }
+.lm-cr { right: 5px; }
+/* 小物 (デフォルトは透明)。動きごとに fx- クラスが見せる */
+.lm-soot, .lm-star, .lm-mark, .lm-sweat { position: absolute; opacity: 0; }
+.lm-soot { width: 10px; height: 10px; border-radius: 50%; background: #6b6560; }
+.lm-s1 { left: 20px; top: 42px; }
+.lm-s2 { left: 46px; top: 36px; }
+.lm-s3 { left: 32px; top: 54px; }
+.lm-star { color: #ffd23e; font-size: 14px; left: 50%; top: 2px; }
+.lm-mark {
+  color: #ffd23e; font-size: 22px; right: 8px; top: 4px;
+  text-shadow: 0 2px 0 #5a3d19;
+}
+.lm-sweat {
+  width: 7px; height: 10px; border-radius: 50% 50% 60% 60%;
+  background: #9fd8ff; right: 16px; top: 16px;
+}
+/* 一言が理由ごとに出る (やわらかい下からの現れ) */
+#screen-lose #lose-reason { animation: lm-fadein 0.6s ease-out both; }
+@keyframes lm-fadein {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+/* デフォルト: のろのろ上下 (小さい呼吸) */
+#lose-mame .lm-wrap { animation: lm-idle 2.4s ease-in-out infinite; }
+@keyframes lm-idle {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+/* くしゃみ (溶岩): まるまって ぱっ! とはねて すすが飛ぶ */
+#screen-lose.fx-lava-hero .lm-wrap { animation: lm-sneeze 2.6s ease-in-out infinite; }
+@keyframes lm-sneeze {
+  0%, 22% { transform: translateY(0) scale(1, 1); }
+  30% { transform: translateY(4px) scale(1.06, 0.84); }
+  38% { transform: translateY(-16px) scale(0.94, 1.1); }
+  46% { transform: translateY(-2px) scale(1.03, 0.96); }
+  56%, 100% { transform: translateY(0) scale(1, 1); }
+}
+#screen-lose.fx-lava-hero .lm-soot { animation: lm-soot 2.6s ease-out infinite; }
+#screen-lose.fx-lava-hero .lm-s1 { --lm-dx: -26px; --lm-dy: -16px; }
+#screen-lose.fx-lava-hero .lm-s2 { --lm-dx: 24px; --lm-dy: -22px; }
+#screen-lose.fx-lava-hero .lm-s3 { --lm-dx: -8px; --lm-dy: 18px; }
+@keyframes lm-soot {
+  0%, 34% { opacity: 0; transform: translate(0, 0) scale(0.4); }
+  40% { opacity: 0.9; transform: translate(calc(var(--lm-dx) * 0.4), calc(var(--lm-dy) * 0.4)) scale(1); }
+  62%, 100% { opacity: 0; transform: translate(var(--lm-dx), var(--lm-dy)) scale(1.5); }
+}
+/* めがぐるぐる (岩): よろよろ + まわりを回る星 + 瞳のぐるぐる */
+#screen-lose.fx-rock-hero .lm-wrap { animation: lm-dizzybody 1.6s ease-in-out infinite; }
+@keyframes lm-dizzybody {
+  0%, 100% { transform: rotate(-7deg); }
+  50% { transform: rotate(7deg); }
+}
+#screen-lose.fx-rock-hero .lm-star { opacity: 0.95; }
+#screen-lose.fx-rock-hero .lm-st1 { animation: lm-orbit 1.7s linear infinite; }
+#screen-lose.fx-rock-hero .lm-st2 { animation: lm-orbit 1.7s linear infinite; animation-delay: -0.85s; }
+@keyframes lm-orbit {
+  0% { transform: translate(-26px, 20px) scale(0.8); }
+  25% { transform: translate(0, 6px) scale(1); }
+  50% { transform: translate(26px, 20px) scale(0.8); }
+  75% { transform: translate(0, 28px) scale(1); }
+  100% { transform: translate(-26px, 20px) scale(0.8); }
+}
+#screen-lose.fx-rock-hero .lm-pupil { animation: lm-swirl 1.1s linear infinite; }
+@keyframes lm-swirl {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(2px, -1px); }
+  50% { transform: translate(0, -2px); }
+  75% { transform: translate(-2px, -1px); }
+  100% { transform: translate(0, 0); }
+}
+/* とーけとーけ (宝が溶けた): したたーれて ぺしゃんこ にのびて戻る */
+#screen-lose.fx-lava-gold .lm-wrap { animation: lm-melt 2.8s ease-in-out infinite; }
+@keyframes lm-melt {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  45%, 62% { transform: translateY(10px) scale(1.22, 0.7); }
+}
+/* どっきり (いたずら者): びっくりはねて ぴょんっと逃げて 戻る + ! + 汗 */
+#screen-lose.fx-enemy-hero .lm-wrap { animation: lm-hopaway 2.0s ease-in-out infinite; }
+@keyframes lm-hopaway {
+  0%, 100% { transform: translateX(0) translateY(0) rotate(0); }
+  12% { transform: translateX(-8px) translateY(-18px) rotate(-6deg); }
+  24% { transform: translateX(-16px) translateY(0) rotate(0); }
+  36% { transform: translateX(-22px) translateY(-12px) rotate(-5deg); }
+  48%, 60% { transform: translateX(-26px) translateY(0) rotate(0); }
+  74% { transform: translateX(-12px) translateY(-10px) rotate(4deg); }
+  86% { transform: translateX(0) translateY(0) rotate(0); }
+}
+#screen-lose.fx-enemy-hero .lm-mark { animation: lm-markpop 2.0s ease-out infinite; }
+@keyframes lm-markpop {
+  0%, 8% { opacity: 0; transform: scale(0.4); }
+  16% { opacity: 1; transform: scale(1.25); }
+  26%, 55% { opacity: 1; transform: scale(1); }
+  68%, 100% { opacity: 0; transform: scale(0.6); }
+}
+#screen-lose.fx-enemy-hero .lm-sweat { animation: lm-sweatdrop 2.0s ease-in infinite; }
+@keyframes lm-sweatdrop {
+  0%, 10% { opacity: 0; transform: translateY(0); }
+  20% { opacity: 0.9; transform: translateY(4px); }
+  55% { opacity: 0.9; transform: translateY(16px); }
+  65%, 100% { opacity: 0; transform: translateY(20px); }
+}
+/* とまらない (stuck): ゆっくり 肩をすくめるように傾く + 瞳がそっちを見る */
+#screen-lose.fx-stuck .lm-wrap { animation: lm-shrugmame 2.6s ease-in-out infinite; }
+@keyframes lm-shrugmame {
+  0%, 100% { transform: rotate(-6deg) translateY(0); }
+  50% { transform: rotate(6deg) translateY(-3px); }
+}
+#screen-lose.fx-stuck .lm-pupil { animation: lm-lookaway 2.6s ease-in-out infinite; }
+@keyframes lm-lookaway {
+  0%, 100% { transform: translateX(-2px); }
+  50% { transform: translateX(2px); }
+}

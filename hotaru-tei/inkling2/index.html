@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>蛍火艇と霧の環礁</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<canvas id="game-canvas"></canvas>
+
+<!-- HUD -->
+<div id="hud">
+  <div id="hud-left" class="hud-panel">
+    <div class="hud-stat wave-stat">
+      <span class="hud-label">波</span>
+      <span id="hud-wave" class="hud-value">1/8</span>
+    </div>
+    <div class="hud-divider"></div>
+    <div class="hud-stat">
+      <span class="hud-label">点</span>
+      <span id="hud-score" class="hud-value">0</span>
+    </div>
+    <div class="hud-divider"></div>
+    <div class="hud-stat">
+      <span class="hud-label">倒した</span>
+      <span id="hud-defeated" class="hud-value">0</span>
+    </div>
+  </div>
+  <div id="hud-right" class="hud-panel">
+    <div class="hud-stat wick-stat">
+      <span class="hud-label">灯芯</span>
+      <div id="hud-pips"></div>
+    </div>
+    <div class="hud-divider"></div>
+    <div class="hud-stat oil-stat">
+      <span class="hud-label">灯油の滴</span>
+      <span id="hud-oil" class="hud-value">0</span>
+    </div>
+    <div class="hud-stat power-stat">
+      <span class="hud-label">弾</span>
+      <span id="hud-power" class="hud-value">1 段</span>
+    </div>
+    <div class="hud-stat bursts-stat">
+      <span class="hud-label">灯りの輪</span>
+      <span id="hud-bursts" class="hud-value">3</span>
+    </div>
+    <div id="hud-slip" class="hud-slip ready">滑り 準備</div>
+  </div>
+</div>
+
+<!-- 大霧貝の体力の棒 -->
+<div id="boss-bar">
+  <div id="boss-label">大霧貝</div>
+  <div id="boss-track"><div id="boss-fill"></div></div>
+</div>
+
+<!-- 波の始まりの表示 -->
+<div id="wave-banner">
+  <div id="wave-banner-main">第 1 波</div>
+  <div id="wave-banner-sub"></div>
+</div>
+
+<!-- 操作の表示 -->
+<div id="controls-hint">W A S D で移動 ・ ← ↑ → ↓ かマウスで狙う ・ J かクリックで撃つ ・ K で滑る ・ L で灯りの輪</div>
+
+<!-- タイトル画面 -->
+<div id="title-overlay" class="overlay">
+  <div class="title-card">
+    <div class="title-kicker">夜の環礁</div>
+    <h1 class="game-title">蛍火艇<br>と<br>霧の環礁</h1>
+    <p class="title-desc">灯りを積んだ小さな舟が、霧から出てくるものを光の弾で払い、環礁の灯台にもう一度火をともす。</p>
+    <div class="title-controls">
+      <div><span class="key">W A S D</span> で移動</div>
+      <div><span class="key">← ↑ → ↓</span> かマウスで狙う</div>
+      <div><span class="key">J</span> かクリックで撃つ</div>
+      <div><span class="key">K</span> で滑る (1 秒待つ)</div>
+      <div><span class="key">L</span> で灯りの輪 (3 回・波ごとに 1 回戻る)</div>
+    </div>
+    <div class="title-start">Enter かクリックで始める</div>
+  </div>
+</div>
+
+<!-- 負けの画面 -->
+<div id="gameover-overlay" class="overlay hidden">
+  <div class="title-card">
+    <div class="title-kicker">灯芯が尽きた</div>
+    <h1 class="game-title small">霧に飲まれた</h1>
+    <p class="title-desc">第 <span id="go-wave">1</span> 波で灯芯が尽きた。<br>点 <span id="go-score">0</span> ・ 倒した <span id="go-defeated">0</span></p>
+    <div class="title-start">Enter かクリックでやり直す</div>
+  </div>
+</div>
+
+<!-- クリアの画面 -->
+<div id="victory-overlay" class="overlay hidden">
+  <div class="title-card">
+    <div class="title-kicker">クリア</div>
+    <h1 class="game-title small">灯台に火がともった</h1>
+    <p class="title-desc">全 8 波と大霧貝を倒した。<br>点 <span id="v-score">0</span> ・ 倒した <span id="v-defeated">0</span></p>
+    <div class="title-start">Enter かクリックでやり直す</div>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+    "three": "./vendor/three/three.module.js",
+    "three/addons/": "./vendor/three/addons/"
+} }
+</script>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

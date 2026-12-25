@@ -1,0 +1,1159 @@
+/* ソラワタリ — HUD と画面 (5 色の組みに合う半透明の地) */
+:root {
+  --pine: #0e3b43;
+  --sand: #f2e7ce;
+  --coral: #ff6b4a;
+  --gold: #ffc24b;
+  --violet: #7056d6;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: var(--pine); }
+body { font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif; }
+#app { position: relative; width: 100%; height: 100%; }
+#canvas-holder, #canvas-holder canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.hidden { display: none !important; }
+
+/* HUD */
+#hud {
+  position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 10px; z-index: 10; pointer-events: none;
+  /* I28: 窓が 狭くなっても 箱が 画面外へ 出ないように 折り返し + 幅の 上限 */
+  flex-wrap: wrap; justify-content: center;
+  max-width: calc(100% - 16px);
+  /* I13 3周目 (回 99): 1 列の 根本修理 — left:50% の absolute で 幅を
+     指定しないと shrink-to-fit の 可用幅が 「窓の 半分」 (640 窓なら
+     320px) になり、字下げ (回 98) では 直らなかった 3+2 の 折り返しが
+     起きていた。width: max-content で 中身を 1 列ぶん 測り、max-width
+     で 上限を 保つ (はみ出す 狭い 窓では 従来どおり 折り返す)。 */
+  width: max-content;
+  /* I28 2周目: ノッチ付き 端末の 安全域 (env が 無い 環境は 上の 12px のまま) */
+  top: calc(12px + env(safe-area-inset-top, 0px));
+}
+.hud-box {
+  /* I12 3周目: 地を一段 濃く (0.80/0.66 → 0.84/0.70) — 明るい 黄昏空でも
+     文字が 沈まない。上端の inset ハイライトで 箱の 縁を 締める。 */
+  background: linear-gradient(rgba(14, 59, 67, 0.84), rgba(14, 59, 67, 0.70));
+  border: 1px solid rgba(255, 194, 75, 0.55);
+  border-radius: 10px;
+  color: var(--sand);
+  padding: 8px 16px;
+  font-size: 20px;   /* I12 2周目: 19 → 20 (読みやすさ一段) */
+  letter-spacing: 0.04em;
+  backdrop-filter: blur(4px);
+  white-space: nowrap;
+  /* I12 2周目: すみれいろの淡い 後光を 足す (5 色の 中から — 空と 繋がる) */
+  box-shadow: 0 2px 12px rgba(14, 59, 67, 0.45), 0 0 14px rgba(112, 86, 214, 0.22),
+    inset 0 1px 0 rgba(242, 231, 206, 0.16);
+  text-shadow: 0 1px 3px rgba(14, 59, 67, 0.8);
+}
+/* I12 3周目: 数は 箱の 文字の 比 (1.2em) で 持つ — 窓の 段階で
+   箱の font-size だけ 変えれば 数も 追従する (媒体ごとの px を 消した)。 */
+.hud-box span {
+  color: var(--gold);
+  font-weight: bold;
+  font-size: 1.2em;   /* I12 2周目: 一眼で 読める 大きさ・3周目: em 比に */
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 10px rgba(255, 194, 75, 0.35), 0 1px 3px rgba(14, 59, 67, 0.8);
+}
+/* I12 3周目: のこり時間 の 箱だけ 一段 目立てる — 縁を きんいろに 締め、
+   数は 1.3em (他の 箱の 1.2em より 大きい)。レースの 主役は 時間なので
+   一眼で 最初に 飛んで くる 箱に する。 */
+#hud-time {
+  border-color: rgba(255, 194, 75, 0.85);
+  box-shadow: 0 2px 12px rgba(14, 59, 67, 0.45), 0 0 16px rgba(255, 194, 75, 0.20),
+    inset 0 1px 0 rgba(242, 231, 206, 0.16);
+}
+#hud-time span { font-size: 1.3em; }
+/* I46 2周目: 音 OFF の しるし —ミュート中に だけ 見える (hidden の
+   付け外しは ui.js)。他の 箱より 一回り 小さく、縁は さんごいろ
+   (さんご = 注意の 色・I04)。折り返しは #hud の flex-wrap が 受ける。 */
+#hud-mute {
+  font-size: 15px;
+  padding: 5px 12px;
+  border-color: rgba(255, 107, 74, 0.7);
+}
+/* I12 3周目: ラウンドの 始めに HUD が 上から すっと 入る (ui.js の
+   showHUD が class 'enter' を 付け直す — 箱ごとの flash/pulse と
+   取り合わない よう #hud 全体の 1 本の アニメーション)。 */
+#hud.enter { animation: hud-in 0.5s ease both; }
+@keyframes hud-in {
+  0% { opacity: 0; transform: translate(-50%, -10px); }
+  100% { opacity: 1; transform: translate(-50%, 0); }
+}
+/* I12 2周目: 時間と ゴール箱の 下の 進みぐあいの 帯 (細い 地 + きんいろの
+   充填)。幅は ui.js が setHUD で 毎フレーム 書く (transition は なめらかに)。
+   時間の 帯は low (30 秒以下) で さんごいろに — I04 の 決まりのまま。 */
+.hud-bar {
+  margin-top: 6px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(14, 59, 67, 0.9);
+  border: 1px solid rgba(242, 231, 206, 0.28);
+  overflow: hidden;
+}
+.hud-fill {
+  height: 100%;
+  width: 100%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--gold), rgba(255, 194, 75, 0.6));
+  transition: width 0.25s linear;
+}
+#hud-goal .hud-fill { width: 0%; transition: width 0.4s ease-out; }
+#hud-time.low .hud-fill {
+  background: linear-gradient(90deg, var(--coral), rgba(255, 107, 74, 0.6));
+}
+/* I12 3周目: 幅の 段階を 3 つに (900/760/480)。ねらいは 普通の 窓 (640〜)
+   で 5 つの 箱が 1 列に 収まること — 2 列に 折り返すと 「のこり人」 だけが
+   浮いて 見えた (回 97 の 点検写真)。数は em 比なので 箱の font-size だけ
+   変えればよい。 */
+@media (max-width: 900px) {
+  .hud-box { font-size: 17px; padding: 6px 12px; }
+  #hud { gap: 8px; }
+}
+@media (max-width: 760px) {
+  .hud-box { font-size: 14px; padding: 5px 9px; }
+  #hud { gap: 6px; }
+}
+/* I28: 極端に 狭い 窓 (スマホ 縦向き など) でも HUD が 読める 大きさ */
+@media (max-width: 480px) {
+  .hud-box { font-size: 11px; padding: 4px 7px; border-radius: 8px; }
+  #hud { gap: 5px; top: 8px; top: calc(8px + env(safe-area-inset-top, 0px)); }
+}
+/* I28 2周目: 低い 窓 (スマホ 横向き・半分の 窓 など) への 対応は
+   ファイルの 末尾の @media (max-height: 560px) に ある
+   (media query は specificity を 上げないので、上書きしたい 規則の
+   後ろに 置く 必要がある — 回 74 で 気づいた)。 */
+/* 危ない所 = さんごいろ 一本 (I04): のこり時間が 30 秒を切った時だけさんごいろ (warning) */
+#hud-time.low span { color: var(--coral); }
+
+/* I30: 順位の変化の 知らせ — びんの箱の 中の 小さな 矢印。
+   上がった = きんいろ (光の 色) / 落ちた = さんごいろ (warning)。
+   箱の ふちが きんいろに 光る flash と 一緒に 現れて 1.6 秒で 消える。 */
+#hud-rank-delta {
+  font-size: 14px;
+  margin-left: 3px;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+#hud-rank-delta.up { color: var(--gold); opacity: 1; }
+#hud-rank-delta.down { color: var(--coral); opacity: 1; }
+.hud-box.flash {
+  animation: hud-flash 0.9s ease-out;
+}
+@keyframes hud-flash {
+  0% {
+    border-color: rgba(255, 194, 75, 1);
+    box-shadow: 0 0 18px rgba(255, 194, 75, 0.75), 0 2px 12px rgba(14, 59, 67, 0.45);
+  }
+  100% {
+    border-color: rgba(255, 194, 75, 0.55);
+    box-shadow: 0 2px 12px rgba(14, 59, 67, 0.45);
+  }
+}
+/* I30: ゴールした人の数が 増えた時、ゴール箱が ぽよん と 脈打つ */
+.hud-box.pulse { animation: hud-pulse 0.6s ease-out; }
+@keyframes hud-pulse {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+/* I30 2周目: ゴールが増えた時 「+1」が 箱の 上から 浮き上がる
+   (箱は ぽよん — goalPulse と 同時に ui.js が class を 付け直す) */
+#hud-goal { position: relative; }
+#hud-goal-plus {
+  position: absolute; right: 10px; top: -4px;
+  color: var(--gold); font-size: 15px; font-weight: bold;
+  opacity: 0; pointer-events: none;
+  text-shadow: 0 0 8px rgba(255, 194, 75, 0.5), 0 1px 3px rgba(14, 59, 67, 0.8);
+}
+#hud-goal-plus.show { animation: goal-plus 0.9s ease-out; }
+@keyframes goal-plus {
+  0% { opacity: 0; transform: translateY(5px); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-13px); }
+}
+/* I30 2周目: 順位変化の 矢印 (▲2 / ▼3 など) が 現れる時 ぷつん と 弾む */
+#hud-rank-delta.pop { animation: delta-pop 0.45s ease-out; }
+@keyframes delta-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.5); }
+  100% { transform: scale(1); }
+}
+
+/* 中央の大きな表示 */
+#center {
+  position: absolute; inset: 0; z-index: 11;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  pointer-events: none; text-align: center;
+}
+#center-main {
+  /* I28: 窓の 大きさに 合わせて 縮める (96px は 広い 窓专用) */
+  font-size: clamp(52px, 11vw, 96px); font-weight: 900; color: var(--gold);
+  text-shadow: 0 0 24px rgba(255, 194, 75, 0.8), 0 4px 0 rgba(14, 59, 67, 0.9);
+  letter-spacing: 0.08em;
+}
+#center-sub {
+  margin-top: 10px; font-size: clamp(15px, 3.2vw, 26px); color: var(--sand);
+  text-shadow: 0 2px 8px rgba(14, 59, 67, 0.9);
+}
+/* I13 3周目: ラウンド紹介の したの 勝ち残り 構造 (16 → 8 → 1)。
+   いまの ラウンドは きんいろ (光る物 = I04 の 決まり)、他は すないろ。
+   ui.js の setFlowRound が 組み立てる (index.html の #center-flow)。 */
+#center-flow {
+  margin-top: 12px;
+  display: flex; align-items: baseline; justify-content: center; gap: 12px;
+  font-size: clamp(16px, 3vw, 26px); font-weight: bold;
+  font-variant-numeric: tabular-nums;
+}
+#center-flow .flow-num {
+  color: var(--sand); opacity: 0.85;
+  text-shadow: 0 2px 8px rgba(14, 59, 67, 0.9);
+}
+#center-flow .flow-now {
+  color: var(--gold);
+  text-shadow: 0 0 14px rgba(255, 194, 75, 0.7), 0 2px 8px rgba(14, 59, 67, 0.9);
+  transform: scale(1.25);
+}
+#center-flow .flow-arr { color: var(--sand); opacity: 0.6; }
+/* I13 3周目: 中央の 予告 (30 秒 など) — さんごいろ (warning の 色・I04) */
+#center-main.warn {
+  color: var(--coral);
+  text-shadow: 0 0 24px rgba(255, 107, 74, 0.8), 0 4px 0 rgba(14, 59, 67, 0.9);
+}
+#center.small #center-main { font-size: clamp(30px, 6vw, 54px); }
+
+/* 始まりのカウント (3・2・1・GO!) — 大きく、はじけて、しずむ (I12)。
+   2周目: もっと 大きく (230px まで) + 数字の 後ろに きんいろの
+   後光の 輪 (radial の 地)。GO! だけ すみれいろの 後光に 差し替わる
+   (ui.js の go class — 光る物の 2色 以外の 色は 使わない)。
+   3周目: さらに 大きく (320px まで) + 数字の まわりを しまる 時計の 輪
+   (::before・1 秒で 1.5 倍 → 0.9 倍) + 画面の 中央を 暗くする 幕
+   (#center.counting::before — 明るい 空でも 数字が 浮く)。 */
+#center-main.count {
+  position: relative;
+  font-size: clamp(150px, 36vw, 320px);
+  padding: 0.02em 0.3em;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 194, 75, 0.20) 0%, rgba(255, 194, 75, 0.07) 42%, rgba(255, 194, 75, 0) 68%);
+  animation: count-pop 1s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+/* しまる 輪 — 数字と 同時に 1 秒: 外から 内へ 寄って 消える。
+   em 比なので 数字の 大きさに 常に 追従する。
+   ※ 数字の 入れ替え (textContent) では 疑似要素の アニメーションは
+     再生されない ので、class 'ring' を 付け直す (_replayAnim —
+     ui.js の setCenter) ので 3 → 2 → 1 → GO! たび に 最初から 回る。 */
+#center-main.ring::before {
+  content: '';
+  position: absolute; left: 50%; top: 50%;
+  width: 1.3em; height: 1.3em;
+  margin: -0.65em 0 0 -0.65em;
+  border: 0.045em solid rgba(255, 194, 75, 0.85);
+  border-radius: 50%;
+  animation: count-ring 1s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  pointer-events: none;
+}
+@keyframes count-ring {
+  0% { transform: scale(1.5); opacity: 0; }
+  18% { opacity: 0.9; }
+  100% { transform: scale(0.88); opacity: 0; }
+}
+#center-main.count.go {
+  color: var(--sand);
+  background: radial-gradient(circle, rgba(112, 86, 214, 0.32) 0%, rgba(112, 86, 214, 0.10) 42%, rgba(112, 86, 214, 0) 68%);
+  text-shadow: 0 0 28px rgba(112, 86, 214, 0.95), 0 0 60px rgba(255, 194, 75, 0.45), 0 4px 0 rgba(14, 59, 67, 0.9);
+}
+#center-main.ring.go::before { border-color: rgba(112, 86, 214, 0.9); }
+/* 幕 — カウントの あいだだけ 画面の 中央を 松青の 淡い 暗さで 覆う
+   (ui.js の setCenter が count の時だけ 'counting' を 付ける)。 */
+#center.counting::before {
+  content: '';
+  position: absolute; inset: 0; z-index: -1;
+  background: radial-gradient(ellipse at 50% 46%,
+    rgba(14, 59, 67, 0.50) 0%, rgba(14, 59, 67, 0.26) 42%, rgba(14, 59, 67, 0) 74%);
+  animation: count-scrim 0.3s ease both;
+  pointer-events: none;
+}
+@keyframes count-scrim {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes count-pop {
+  0%   { transform: scale(2.6); opacity: 0; }
+  30%  { transform: scale(0.94); opacity: 1; }
+  45%  { transform: scale(1.06); }
+  62%  { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0.86); opacity: 0; }
+}
+
+/* 画面 (タイトル / ゲームオーバー) */
+.screen {
+  position: absolute; inset: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at center, rgba(14,59,67,0.25) 0%, rgba(14,59,67,0.72) 100%);
+  cursor: pointer;
+}
+.title-panel {
+  text-align: center; padding: 40px 56px;
+  background: rgba(14, 59, 67, 0.72);
+  border: 2px solid rgba(255, 194, 75, 0.6);
+  border-radius: 18px;
+  backdrop-filter: blur(4px);
+  max-width: 82%;
+}
+
+/* タイトル画面 (I26): ロゴは上・始め方は下・真ん中は開けて
+   3D の 場面 (スタートまわりを 巡る 走り手) を 見えるように する。
+   地の 膜は ゲームオーバーより 薄く (後ろの 3D を 消さない)。 */
+#title {
+  flex-direction: column; align-items: center; justify-content: space-between;
+  padding: 4.5vh 4vw 4vh;
+  /* I28 2周目: 安全域 (ノッチ/ドック) の 分だけ 余白を 足す */
+  padding-top: calc(4.5vh + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(4vh + env(safe-area-inset-bottom, 0px));
+  background: radial-gradient(ellipse at 50% 40%, rgba(14,59,67,0.04) 0%, rgba(14,59,67,0.52) 100%);
+}
+.title-top { text-align: center; }
+#game-logo svg {
+  display: block; margin: 0 auto;
+  width: min(78vw, 700px); height: auto;
+  overflow: visible;
+}
+#game-logo svg text { font-family: inherit; }
+#game-sub {
+  margin-top: 4px; font-size: clamp(13px, 2.6vw, 19px); color: var(--sand); letter-spacing: 0.08em;
+  text-shadow: 0 2px 10px rgba(14,59,67,0.95), 0 0 26px rgba(112,86,214,0.55);
+}
+.title-bottom {
+  text-align: center; padding: 18px 34px 16px; border-radius: 16px;
+  background: linear-gradient(rgba(14,59,67,0), rgba(14,59,67,0.62) 55%);
+}
+.title-help { margin-top: 0; font-size: 15px; color: rgba(242, 231, 206, 0.9); line-height: 1.9;
+  text-shadow: 0 1px 6px rgba(14,59,67,0.9); }
+.title-start {
+  margin-top: 18px; font-size: 24px; font-weight: bold; color: var(--gold);
+  animation: pulse 1.4s ease-in-out infinite;
+  letter-spacing: 0.1em;
+  text-shadow: 0 0 18px rgba(255,194,75,0.5), 0 2px 8px rgba(14,59,67,0.9);
+}
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+
+/* I55: タイトルメニュー — はじめる / あそびかた / 音 入/切 を 1列に。
+   選ばれている 項目 (sel) は きんいろの 縁と わずかな 後光で 示す
+   (光る物 = きんいろ の 決まり・I04)。色の 出生地は 5色 のみ
+   (test-palette-usage の (B) が rgba() も 5色の rgb を 検査する)。 */
+.title-menu {
+  display: flex; gap: 14px; justify-content: center; flex-wrap: wrap;
+  margin-top: 16px;
+}
+.menu-item {
+  font-family: inherit; font-size: 19px; font-weight: bold; letter-spacing: 0.08em;
+  color: var(--sand);
+  background: linear-gradient(rgba(14,59,67,0.82), rgba(14,59,67,0.66));
+  border: 2px solid rgba(242,231,206,0.45); border-radius: 12px;
+  padding: 9px 26px; cursor: pointer;
+  text-shadow: 0 1px 4px rgba(14,59,67,0.9);
+  box-shadow: 0 2px 10px rgba(14,59,67,0.4), inset 0 1px 0 rgba(242,231,206,0.14);
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+  position: relative;   /* I55 3周目: 選びの しるし (::before) の 位置の 基準 */
+}
+/* I55 3周目 (回 189): ホバーでも sel と 同じ だけ 浮く —
+   マウスの 人が「乗った = 選ぶ」を 手でも 読める。 */
+.menu-item:hover { border-color: rgba(255,194,75,0.7); transform: translateY(-2px); }
+.menu-item.sel {
+  color: var(--gold);
+  border-color: var(--gold);
+  box-shadow: 0 2px 12px rgba(14,59,67,0.45), 0 0 16px rgba(255,194,75,0.35),
+    inset 0 1px 0 rgba(242,231,206,0.2);
+  transform: translateY(-2px);
+}
+/* I55 3周目 (回 189): 選びの しるし — 選ばれた 項目の 左に
+   きんいろの ちいさな ひし (◆)。後光 だけでは 横から 見た时
+   分かりにくい ので「いま これが 選ばれ」を 一目で 分かるように。
+   絶対配置 (レイアウトは 動かない) — 項目の 間隔 (14px) の 中に 収まる。
+   色は きんいろ のみ (I04)・rgba の 三つ組は 5色のみ (番人 (B))。 */
+.menu-item.sel::before {
+  content: '◆';
+  position: absolute;
+  left: -16px; top: 50%;
+  transform: translateY(-50%);
+  font-size: 11px;
+  color: var(--gold);
+  text-shadow: 0 0 8px rgba(255,194,75,0.75);
+  animation: menuMarkIn 0.18s ease-out;
+}
+@keyframes menuMarkIn {
+  from { opacity: 0; transform: translateY(-50%) translateX(-5px); }
+  to   { opacity: 1; transform: translateY(-50%) translateX(0); }
+}
+/* I55 3周目 (回 189): 押し込みの 手応え — クリックで 少し 沉み込む。
+   .menu-item.sel と 同じ 詳細さなので この 後ろに 置いて 勝たせる
+   (transform のみ — 色と 後光は sel の まま)。 */
+.menu-item:active { transform: translateY(0) scale(0.96); }
+/* I55 2周目 (回 159): 選ばれている 項目の 後光が のんびり 呼吸する —
+   マウスを 動かさないでも「いま これが 選ばれ」が 読める。後光は
+   きんいろ のみ (I04)・rgba の 三つ組は 5色のみ (test-palette-usage (B))。
+   静止した 後光は .menu-item.sel の box-shadow の まま (animation は
+   上書きでも 中身が 同じ 色)。 */
+@keyframes menuSelPulse {
+  0%, 100% {
+    box-shadow: 0 2px 12px rgba(14,59,67,0.45), 0 0 14px rgba(255,194,75,0.28),
+      inset 0 1px 0 rgba(242,231,206,0.2);
+  }
+  50% {
+    box-shadow: 0 2px 12px rgba(14,59,67,0.45), 0 0 26px rgba(255,194,75,0.52),
+      inset 0 1px 0 rgba(242,231,206,0.2);
+  }
+}
+.menu-item.sel { animation: menuSelPulse 2.4s ease-in-out infinite; }
+/* キーボードの フォーカス (Tab) — きんいろの 輪 (選びの sel とは
+   別の 合図)。マウスの クリックでは 出ない (:focus-visible)。 */
+.menu-item:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+/* 動きを 控える 人へ — 脈動は 止める (静止した 後光は 残る)。 */
+@media (prefers-reduced-motion: reduce) {
+  .menu-item.sel { animation: none; }
+  .menu-item.sel::before { animation: none; }   /* I55 3周目: しるしの 出入も 止める */
+}
+/* 音の いまの 状態 — 項目の 名前は「音 入/切」のままで、
+   入/切の しるしだけ 芯に 出す (切の時は 地を 沈める)。 */
+.menu-sound-state {
+  display: inline-block; margin-left: 8px; padding: 0 8px;
+  border-radius: 8px; font-size: 0.72em;
+  background: rgba(255,194,75,0.18); color: var(--gold);
+  border: 1px solid rgba(255,194,75,0.5);
+  vertical-align: 2px;
+}
+.menu-item.muted .menu-sound-state {
+  background: rgba(14,59,67,0.6); color: rgba(242,231,206,0.6);
+  border-color: rgba(242,231,206,0.35);
+}
+/* I63 3周目 (回 197): 結果の画面の 「もういちど あそぶ」ボタン —
+   .menu-item.sel の きんいろ (光る物 = きんいろ/I04) + のんびり
+   脈動 (menuSelPulse を 借りる)。画面全体の クリックでも 再開する
+   ので、これは 「押せる所」を 見せる 取っ手。色は 5色の組みのみ
+   (番人 (B) の rgba 検査)。 */
+.go-replay {
+  margin-top: 18px;
+  color: var(--gold);
+  border-color: var(--gold);
+  box-shadow: 0 2px 12px rgba(14,59,67,0.45), 0 0 16px rgba(255,194,75,0.35),
+    inset 0 1px 0 rgba(242,231,206,0.2);
+  animation: menuSelPulse 2.4s ease-in-out infinite;
+}
+.go-replay:hover { border-color: var(--gold); }
+/* 案内の 一文は ボタンより 一段 小さく (主たいは ボタン)。 */
+#gameover .title-start { margin-top: 12px; font-size: 16px; }
+/* 動きを 控える 人へ — 脈動は 止める (静止した きんいろの 縁は 残る)。 */
+@media (prefers-reduced-motion: reduce) {
+  .go-replay { animation: none; }
+}
+
+/* I64 (回 138): 一時停止画面 — Esc で 止める。.screen の 膜
+   (z-index 20) が HUD (10) と 中央表示 (11) を 覆い、後ろの
+   場面は かすかに 見える。メニューは タイトルメニューと 同じ形
+   (.title-menu / .menu-item — sel の 光は きんいろ・I04)。 */
+#pause .title-panel { padding: 30px 48px; }
+#pause-title {
+  font-size: 30px; font-weight: 900; color: var(--gold); letter-spacing: 0.14em;
+  text-shadow: 0 0 16px rgba(255,194,75,0.4), 0 2px 8px rgba(14,59,67,0.9);
+}
+#pause-sub {
+  margin-top: 8px; font-size: 15px; color: rgba(242,231,206,0.85);
+  letter-spacing: 0.06em; text-shadow: 0 1px 6px rgba(14,59,67,0.9);
+}
+/* I64 2周目 (回 168): 止まった 瞬間の ラウンドと 残り時間
+   (時間は 止まっている ので 表示中 変わらない)。 */
+#pause-info {
+  margin-top: 6px; font-size: 14px; color: rgba(242,231,206,0.8);
+  letter-spacing: 0.06em; text-shadow: 0 1px 6px rgba(14,59,67,0.9);
+}
+#pause .title-menu { margin-top: 18px; }
+#pause .title-start { margin-top: 16px; font-size: 18px; }
+/* I64 3周目 (回 198): 止まった 場面を 「写真のように 固まる」 感じに —
+   .screen の 膜より一段 暗く + 後ろの 3D を やわらげると 面板が
+   読みやすく なる (場面は 既に 止まっている ので 動きは 無い)。
+   色は 5色の組み のみ (こんまつ の rgba — 番人 (B) の 検査)。 */
+#pause {
+  background: radial-gradient(ellipse at center, rgba(14,59,67,0.42) 0%, rgba(14,59,67,0.84) 100%);
+  backdrop-filter: blur(3px);
+}
+/* 面板の 出入 — ふわっと 現れる (0.26 s)。hidden は display:none なので
+   見る たびに 再生される。動きを 控える 人は 下で 止める。 */
+#pause .title-panel { animation: pausePanelIn 0.26s ease-out; }
+@keyframes pausePanelIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+/* I64 3周目: 2行目の 情報 (コース名・のこり走り手・順位) —
+   1行目 (#pause-info) と 同じぶあつき、一段 薄く。 */
+#pause-info2 {
+  margin-top: 4px; font-size: 13px; color: rgba(242,231,206,0.66);
+  letter-spacing: 0.06em; text-shadow: 0 1px 6px rgba(14,59,67,0.9);
+}
+/* 動きを 控える 人へ — 面板の 出入も 止める (静止した 面板は 残る)。 */
+@media (prefers-reduced-motion: reduce) {
+  #pause .title-panel { animation: none; }
+}
+
+/* I55: あそびかた パネル — メニューで 開く。タイトルより一段 手前
+   (z-index 30) の 覆い物。Esc か Enter で もどる (I68・回 142)。
+   I68: 画面として 広げた — 勝ち残りの 流れ + キーの絵の 操作 +
+   障害物 5 種の 絵。低い 窓では max-height + 縦スクロールで 収める。 */
+.title-help-panel {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  z-index: 30; max-width: min(94vw, 900px);
+  max-height: 92vh; overflow-y: auto;
+  padding: 26px 34px; text-align: center;
+  background: rgba(14,59,67,0.88);
+  border: 2px solid rgba(255,194,75,0.55); border-radius: 18px;
+  backdrop-filter: blur(5px);
+  box-shadow: 0 8px 40px rgba(14,59,67,0.6);
+  animation: help-in 0.28s ease both;
+}
+@keyframes help-in {
+  from { opacity: 0; transform: translate(-50%, -46%) scale(0.97); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+.help-title {
+  font-size: 24px; font-weight: 900; color: var(--gold); letter-spacing: 0.12em;
+  text-shadow: 0 0 14px rgba(255,194,75,0.4), 0 2px 8px rgba(14,59,67,0.9);
+}
+.help-h {
+  font-size: 15px; font-weight: bold; color: var(--gold);
+  letter-spacing: 0.06em; margin-top: 14px;
+  padding-bottom: 4px; border-bottom: 1px solid rgba(255,194,75,0.35);
+  text-shadow: 0 1px 4px rgba(14,59,67,0.9);
+}
+/* I68: 勝ち残りの 流れ — 24 → R1 16 → R2 8 → R3 1 (優勝は きんいろの縁) */
+.help-flow {
+  display: flex; align-items: stretch; justify-content: center; gap: 8px;
+  flex-wrap: wrap; margin-top: 10px;
+}
+.flow-node {
+  background: rgba(14,59,67,0.72);
+  border: 1px solid rgba(242,231,206,0.4); border-radius: 10px;
+  padding: 5px 12px; min-width: 76px;
+}
+.flow-node .flow-r {
+  display: block; font-size: 11px; letter-spacing: 0.08em;
+  color: rgba(242,231,206,0.7);
+}
+.flow-node .flow-n {
+  display: block; font-size: 21px; font-weight: 900; color: var(--sand);
+  line-height: 1.15;
+}
+.flow-node .flow-l {
+  display: block; font-size: 11px; color: rgba(242,231,206,0.75);
+}
+.flow-node.flow-win {
+  border-color: rgba(255,194,75,0.8);
+  box-shadow: 0 0 12px rgba(255,194,75,0.25);
+}
+.flow-node.flow-win .flow-n { color: var(--gold); }
+.flow-arr {
+  align-self: center; color: rgba(242,231,206,0.65); font-size: 18px;
+}
+.help-note {
+  margin-top: 8px; font-size: 12.5px; color: rgba(242,231,206,0.8);
+  text-shadow: 0 1px 4px rgba(14,59,67,0.9);
+}
+/* I68: 操作 (左) と 障害物 (右) の 2 列 — 狭い 窓では 折り返す */
+.help-cols {
+  display: flex; gap: 26px; justify-content: center; margin-top: 4px;
+  text-align: left; flex-wrap: wrap;
+}
+.help-cell { min-width: 220px; max-width: 360px; flex: 1 1 260px; }
+.help-cell p {
+  font-size: 13.5px; color: rgba(242,231,206,0.92); line-height: 1.75;
+  text-shadow: 0 1px 4px rgba(14,59,67,0.9);
+}
+/* I68: キーの 絵 (keycap) の 一覧行 */
+.key-row {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px;
+  margin: 8px 0; font-size: 13px; color: rgba(242,231,206,0.92);
+  text-shadow: 0 1px 4px rgba(14,59,67,0.9);
+}
+.key-row .keycap { font-size: 12px; padding: 1px 10px 2px; }
+.key-or { color: rgba(242,231,206,0.6); margin: 0 2px; font-size: 12px; }
+.key-desc { margin-left: 6px; }
+/* I68: 障害物 5 種 — ちいさな 絵 (SVG) + 名前 + 説明 */
+.obs-item {
+  display: flex; align-items: center; gap: 10px; margin: 7px 0;
+}
+.obs-fig {
+  flex: 0 0 auto; width: 64px; height: 44px;
+  background: rgba(14,59,67,0.55);
+  border: 1px solid rgba(242,231,206,0.28); border-radius: 8px;
+}
+.obs-item b {
+  font-size: 13.5px; color: var(--sand);
+  text-shadow: 0 1px 4px rgba(14,59,67,0.9);
+}
+.obs-item p {
+  margin-top: 1px; font-size: 12px; color: rgba(242,231,206,0.8);
+  line-height: 1.5; text-shadow: 0 1px 4px rgba(14,59,67,0.9);
+}
+/* I68 3周目 (回 202): 障害物の ちいさな絵を 動かす —
+   静止画では 「どう 動くのか」が 読めなかった (回る/ずれる/落ちる/
+   出る/揺れる/突き出す)。SVG の 動く部分を g で くくり、
+   CSS の transform で その日の 動きを 再現する。
+   transform-box: view-box で viewBox 座標の origin が 使える。
+   色は 無変更 (5色の 組みのまま — test-palette-usage の 番人)。
+   prefers-reduced-motion では 下の メディアクエリで 停止する。 */
+.oa { transform-box: view-box; }
+@keyframes oaSpin { to { transform: rotate(360deg); } }
+.oa-spin { transform-origin: 36px 27px; animation: oaSpin 3.4s linear infinite; }
+@keyframes oaSlide {
+  0%, 100% { transform: translateX(-8px); }
+  50% { transform: translateX(8px); }
+}
+.oa-slide { animation: oaSlide 2.6s ease-in-out infinite; }
+@keyframes oaDrop {
+  0%, 42% { transform: translateY(0); opacity: 1; }
+  62% { transform: translateY(30px); opacity: 0; }
+  63%, 80% { transform: translateY(0); opacity: 0; }
+  90%, 100% { transform: translateY(0); opacity: 1; }
+}
+.oa-drop { animation: oaDrop 3.2s ease-in infinite; }
+@keyframes oaPush {
+  0%, 12% { transform: translateX(17px); }
+  42%, 68% { transform: translateX(0); }
+  96%, 100% { transform: translateX(17px); }
+}
+.oa-push { animation: oaPush 3s ease-in-out infinite; }
+@keyframes oaSwing {
+  0%, 100% { transform: rotate(20deg); }
+  50% { transform: rotate(-20deg); }
+}
+.oa-swing { transform-origin: 36px 9px; animation: oaSwing 2.2s ease-in-out infinite; }
+@keyframes oaPop {
+  0%, 18% { transform: translateY(26px); }
+  44%, 68% { transform: translateY(0); }
+  92%, 100% { transform: translateY(26px); }
+}
+.oa-pop { animation: oaPop 2.8s ease-in-out infinite; }
+/* 右の 予兆の 柱は 突き出しの 拍と 同期して 明滅する */
+@keyframes oaGhost {
+  0%, 18% { opacity: 0.18; }
+  44%, 68% { opacity: 0.6; }
+  92%, 100% { opacity: 0.18; }
+}
+.oa-ghost { animation: oaGhost 2.8s ease-in-out infinite; }
+/* 優勝の flow ノードに きんいろの 呼吸 — 勝ち残りの 決まりの
+   終点が 一目で 分かるように (控えめ・reduced motion では 停止) */
+@keyframes flowWinGlow {
+  0%, 100% { box-shadow: 0 0 8px rgba(255,194,75,0.18); }
+  50% { box-shadow: 0 0 16px rgba(255,194,75,0.42); }
+}
+.flow-node.flow-win { animation: flowWinGlow 2.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .oa, .oa-spin, .oa-slide, .oa-drop, .oa-push, .oa-swing,
+  .oa-pop, .oa-ghost, .flow-node.flow-win { animation: none; }
+}
+.help-close {
+  margin-top: 16px; font-size: 14px; color: rgba(242,231,206,0.75);
+  text-shadow: 0 1px 4px rgba(14,59,67,0.9);
+}
+/* I26 2周目: 「Enter」を キーキャップの 形に (始め方が 一目で 読める)。
+   地は 松青の 半透明・縁は すないろ — 5色の 組みのまま。 */
+.keycap {
+  display: inline-block; padding: 1px 16px 3px; margin: 0 2px;
+  border: 2px solid rgba(242,231,206,0.75); border-bottom-width: 5px;
+  border-radius: 9px; background: rgba(14,59,67,0.78);
+  color: var(--sand); font-size: 0.82em; letter-spacing: 0.12em;
+  text-shadow: 0 1px 4px rgba(14,59,67,0.9);
+  vertical-align: 2px;
+}
+
+/* I26 3周目: 入り口 — 読み込み時に ロゴが 浮き上がって 現れ、
+   続いて 題の 下と 始め方の パネルが 追う (1回きり・both)。
+   環境の 動き (後光の 呼吸・蛍・軌道) は 内側の 要素の アニメーションなので
+   入り口と 取り合わない。 */
+#game-logo { animation: logo-in 1.1s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+#game-sub { animation: sub-in 1.0s ease 0.3s both; }
+.title-bottom { animation: bottom-in 1.0s ease 0.5s both; }
+@keyframes logo-in {
+  from { opacity: 0; transform: translateY(16px) scale(0.965); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes sub-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes bottom-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* I26 3周目: ロゴの つや — 名前の 文字ではさんだ 光の 斜め帯が
+   流れる (5.6 秒の うち 約 1.7 秒 流れて 残り 静止)。skew は CSS の
+   transform に 入れる (属性 transform を 上書きする ため・回 30 の 決まり)。
+   translateX の px は SVG の ユーザ単位 (viewBox 760 ぶん)。 */
+.logo-sheen { opacity: 0; animation: logo-sheen 5.6s ease-in-out 1.6s infinite; }
+@keyframes logo-sheen {
+  0% { transform: translateX(0) skewX(-16deg); opacity: 0; }
+  6% { opacity: 0.9; }
+  28% { transform: translateX(880px) skewX(-16deg); opacity: 0; }
+  100% { transform: translateX(880px) skewX(-16deg); opacity: 0; }
+}
+
+/* ロゴの 動き (I26): 帯道の 破線が 流れる・光球が 浮いて 軌道が 回る・
+   結晶の きらびが 浮かぶ。全部 CSS (SVG の 内側でも transform は 動く)。
+   注意: CSS の transform は 属性 transform を 上書きするので、
+   配置 (translate) は 外側の g の 属性、動きは 内側の g の CSS に 分けてある。 */
+.logo-dash { animation: logo-dash-flow 1.1s linear infinite; }
+@keyframes logo-dash-flow { to { stroke-dashoffset: -28; } }
+.logo-orb { animation: logo-orb-bob 3.6s ease-in-out infinite; }
+@keyframes logo-orb-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+.logo-orbit-a, .logo-orbit-b { transform-box: fill-box; transform-origin: center; }
+.logo-orbit-a { animation: logo-orbit-spin 7s linear infinite; }
+.logo-orbit-b { animation: logo-orbit-spin 9s linear infinite reverse; }
+@keyframes logo-orbit-spin { to { transform: rotate(360deg); } }
+.logo-spark { transform-box: fill-box; transform-origin: center; animation: logo-spark-float 3.2s ease-in-out infinite; }
+.logo-spark.s2 { animation-duration: 2.7s; animation-delay: -0.9s; }
+.logo-spark.s3 { animation-duration: 3.8s; animation-delay: -1.7s; }
+@keyframes logo-spark-float {
+  0%, 100% { transform: translateY(0) rotate(0deg); opacity: 0.9; }
+  50% { transform: translateY(-6px) rotate(24deg); opacity: 0.55; }
+}
+
+/* I26 2周目: ロゴの 後光の 呼吸 — 名前の 後ろの すみれの 円が
+   ゆっくり 膨らんで 縮む (後ろの 3D を 消さない ように 薄く)。 */
+.logo-halo {
+  transform-box: fill-box; transform-origin: center;
+  animation: logo-halo-breathe 5.2s ease-in-out infinite;
+}
+@keyframes logo-halo-breathe {
+  0%, 100% { transform: scale(1); opacity: 0.65; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+
+/* I26 2周目: ロゴの まわりを 漂う 蛍 4 つ — 3D の 行進と 同じ 光。
+   経路は 3 手の keyframes (直線では なく 漂う 感じ)・周期と 明滅は
+   1 つずつ ずらす (一斉に うごかない)。配置は 外側 g の 属性 transform、
+   ここの CSS は 内側 g に 当たるので 上書きの 心配が ない (回 30 の 決まり)。 */
+.logo-fly { animation: logo-fly-a 6.4s ease-in-out infinite; }
+.logo-fly.f2 { animation-name: logo-fly-b; animation-duration: 7.8s; animation-delay: -2.6s; }
+.logo-fly.f3 { animation-name: logo-fly-c; animation-duration: 5.6s; animation-delay: -1.2s; }
+.logo-fly.f4 { animation-name: logo-fly-b; animation-duration: 8.6s; animation-delay: -4.4s; }
+@keyframes logo-fly-a {
+  0%, 100% { transform: translate(0, 0); opacity: 0.5; }
+  25% { transform: translate(7px, -9px); opacity: 1; }
+  50% { transform: translate(-3px, -15px); opacity: 0.65; }
+  75% { transform: translate(-8px, -5px); opacity: 0.95; }
+}
+@keyframes logo-fly-b {
+  0%, 100% { transform: translate(0, 0); opacity: 0.9; }
+  30% { transform: translate(-9px, -7px); opacity: 0.5; }
+  60% { transform: translate(4px, -13px); opacity: 1; }
+  85% { transform: translate(8px, -3px); opacity: 0.6; }
+}
+@keyframes logo-fly-c {
+  0%, 100% { transform: translate(0, 0); opacity: 0.6; }
+  35% { transform: translate(6px, 8px); opacity: 1; }
+  65% { transform: translate(-7px, 4px); opacity: 0.55; }
+}
+
+#go-result {
+  font-size: clamp(40px, 9vw, 72px); font-weight: 900; letter-spacing: 0.1em;
+  text-shadow: 0 0 30px rgba(255, 194, 75, 0.6), 0 4px 0 rgba(14,59,67,0.9);
+}
+#go-result.win { color: var(--gold); }
+#go-result.lose { color: var(--coral); }
+#go-sub { margin-top: 16px; font-size: clamp(14px, 2.8vw, 20px); color: var(--sand); line-height: 1.8; }
+
+/* I36: 結果の画面 — 各ラウンドの成績の表
+   (らうんど・コース・びん・おとした・かかった時間・けっか)。
+   色は 5 色の組みのまま: 地=松青・ラベル=すないろ・数値=きんいろ・
+   つうか=きんいろ・脱落=さんごいろ (I04 の 決まり)。
+   I63 2周目 (回 167): コース名列 (6列) と しんきろく の 札。 */
+#go-stats {
+  margin-top: 20px;
+  display: flex; flex-direction: column;
+  gap: 6px;
+}
+#go-stats .go-head,
+#go-stats .go-row {
+  display: grid;
+  grid-template-columns: 0.6fr 1.6fr 0.7fr 0.9fr 1.2fr 1fr;
+  gap: 10px;
+  align-items: baseline;
+  padding: 7px 14px;
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums;
+}
+#go-stats .go-row { position: relative; }   /* しんきろく の 札の 基準 (I63 2周目) */
+#go-stats .go-head {
+  font-size: clamp(11px, 2vw, 14px);
+  color: rgba(242, 231, 206, 0.75);
+  letter-spacing: 0.08em;
+  padding-bottom: 2px;
+}
+#go-stats .go-row {
+  background: linear-gradient(rgba(14, 59, 67, 0.85), rgba(14, 59, 67, 0.65));
+  border: 1px solid rgba(255, 194, 75, 0.35);
+  font-size: clamp(14px, 2.6vw, 19px);
+  color: var(--sand);
+  text-shadow: 0 1px 3px rgba(14, 59, 67, 0.8);
+}
+#go-stats .go-row span { text-align: center; }
+#go-stats .go-round { color: var(--sand); font-weight: bold; }
+/* I63 2周目 (回 167): コース名 — やや 小さく・薄い すないろ
+   (数値の きんいろと 取り合わない 地色)。 */
+#go-stats .go-course {
+  color: rgba(242, 231, 206, 0.88);
+  font-size: 0.82em;
+  letter-spacing: 0.04em;
+}
+#go-stats .go-rank,
+#go-stats .go-falls,
+#go-stats .go-time { color: var(--gold); font-weight: bold; }
+#go-stats .go-mark { font-weight: 900; letter-spacing: 0.06em; }
+#go-stats .go-qual .go-mark { color: var(--gold); }
+#go-stats .go-out .go-mark { color: var(--coral); }
+#go-stats .go-out { border-color: rgba(255, 107, 74, 0.45); }
+/* I63 2周目 (回 167): しんきろく の 行 — きんいろの 札を 右上に。
+   position:absolute なので grid の 列を 壊さない (行の position:relative
+   を 基準に 浮かぶ)。色は きんいろ 一本 (光る物 = きんいろ/I04)。
+   go-best (一番良い 順位の行) の 縁と 重ねても 破綻しない。 */
+#go-stats .go-newtag {
+  position: absolute;
+  top: -9px; right: 10px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(14, 59, 67, 0.95);
+  border: 1px solid rgba(255, 194, 75, 0.8);
+  color: var(--gold);
+  font-size: 0.6em; font-weight: 900; letter-spacing: 0.08em;
+  text-shadow: 0 0 8px rgba(255, 194, 75, 0.5);
+  animation: go-best-pulse 1.2s ease-in-out infinite;
+}
+/* I36 2周目: 成績の行が 一段ずつ 浮き上がる (ui.js が inline の
+   animation / animationDelay を 書く — 行は 毎回 作り直されるので
+   showGameOver のたびに 再生される)。 */
+@keyframes go-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+/* I36 2周目: 一番良い 順位の 通った行 — きんいろの 縁が 光る
+   (色は 5色の組みのまま: きんいろ = 光る物/I04)。 */
+#go-stats .go-best {
+  border-color: rgba(255, 194, 75, 0.85);
+  box-shadow: 0 0 14px rgba(255, 194, 75, 0.28), inset 0 0 10px rgba(255, 194, 75, 0.08);
+}
+/* I36 2周目: ごうけい 行 — やや 小さく・地を 濃く (表の 締め)。
+   go-row の base を 上書きするだけなので grid は 揃ったまま。 */
+#go-stats .go-total {
+  margin-top: 4px;
+  background: linear-gradient(rgba(14, 59, 67, 0.95), rgba(14, 59, 67, 0.8));
+  border-color: rgba(242, 231, 206, 0.4);
+  font-size: clamp(13px, 2.4vw, 17px);
+}
+#go-stats .go-total .go-round { color: rgba(242, 231, 206, 0.85); }
+/* I63 (回 137): 一番の記録 — 成績の表の したに 「これまでの一番」を
+   1 行で 見せる。地=松青・ラベル=すないろ・数値=きんいろ (5色の組みのまま)。
+   しんきろく しるしは きんいろの 地 + さんごいろの 文字ではなく
+   きんいろ 一本 (光る物 = きんいろ/I04) で 呼吸させる。 */
+#go-best {
+  margin-top: 12px;
+  display: flex; flex-direction: column; gap: 6px;
+  align-items: center;
+}
+#go-best .go-best-head {
+  display: flex; align-items: baseline; gap: 10px;
+  font-size: clamp(12px, 2.2vw, 15px);
+  color: rgba(242, 231, 206, 0.8);
+  letter-spacing: 0.1em;
+}
+#go-best .go-best-new {
+  color: var(--gold);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-shadow: 0 0 12px rgba(255, 194, 75, 0.55);
+  animation: go-best-pulse 1.2s ease-in-out infinite;
+}
+@keyframes go-best-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.72; transform: scale(1.06); }
+}
+#go-best .go-best-row {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline;
+  gap: 2px 6px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  background: linear-gradient(rgba(14, 59, 67, 0.9), rgba(14, 59, 67, 0.7));
+  border: 1px solid rgba(255, 194, 75, 0.5);
+  box-shadow: 0 0 12px rgba(255, 194, 75, 0.18);
+  font-size: clamp(13px, 2.4vw, 17px);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 3px rgba(14, 59, 67, 0.8);
+}
+#go-best .go-best-k { color: rgba(242, 231, 206, 0.75); font-size: 0.82em; margin-left: 10px; }
+#go-best .go-best-k:first-child { margin-left: 0; }
+#go-best .go-best-v { color: var(--gold); font-weight: bold; }
+/* I63 2周目 (回 167): 「まえの いちばん」の 比べる 欄 —
+   一番の 行の したに 薄い すないろの 一文 (伸びた 量が 読める)。 */
+#go-best .go-best-prev {
+  font-size: clamp(11px, 2vw, 14px);
+  color: rgba(242, 231, 206, 0.62);
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 480px) {
+  #go-best .go-best-row { gap: 3px 10px; padding: 6px 10px; }
+}
+@media (max-width: 480px) {
+  #go-stats .go-head, #go-stats .go-row { gap: 6px; padding: 5px 8px; }
+  /* I63 2周目 (回 167): 幅が 狭いときは コース名列を 隠して
+     5列に 組み直す (びん・おとした・時間・けっか が 読みにくくならない)。 */
+  #go-stats .go-head, #go-stats .go-row { grid-template-columns: 0.8fr 0.8fr 1fr 1.3fr 1fr; }
+  #go-stats .go-course { display: none; }
+}
+/* I24 2周目: 落ちた時・走り直し時の 覆い物 (index.html の #fall-flash /
+   #respawn-fade・ui.js が class 'on' を 付け直して 再生する)。
+   - #fall-flash: さんごいろ (危ない色 = I04 の 決まり) の 縁の 明滅。
+     「落ちた」が 表示の 文字と 一緒に 画面の 端でも 読める。
+     I24 3周目: 2連の 脈打ち (強い → 弱 → もう一段) — 一回の
+     フラッシュより 「 impact が 残る」 感じになる (長さは 1.1 秒)。
+   - #respawn-fade: 膜が 晴れて 走り直しを 隠す。
+     チェックポイントへの 転送 (瞬間移動) の 一瞬を 隠す。
+     I24 3周目: 膜を 0.16 秒 保持してから 晴らす (転送の 直後
+     は 白く 包まれたまま → 「雲が 晴れて 現れる」 順番に)・0.9 秒。
+     I44 2周目 (回 148): 白飛びの 真犯人は この膜だった。すないろ
+     (242,231,206・明度 232) を 全画面に 94% 重ねて いたため、落ちた
+     直後の 点検写真が 平均 192 まで 明るく 写っていた (scene は 134)。
+     明度 136 の さんごいろ (255,107,74) に 変えた — 5色のうち scene
+     (120〜145) の 明度に 最も近い のは さんご だけ (すみれ 101 は
+     暗すぎて 110 を 割る、すな 232 は 明るすぎる)。膜の 不透明も
+     0.94/0.78 → 0.62/0.50 に 下げて、道が 膜を 通して 見えるように。
+     さんごは fall-flash と 同じ色 — 「落ちた → さんごに 包まれる →
+     晴れる」 で 落ちた合図が 一貫する (転送隠しは 50〜62% で 十分、
+     「おとした…」の 文字も 既に出ている)。
+   どちらも z-index 9 (HUD=10・中央表示=11 の 下) + pointer-events: none。 */
+#fall-flash, #respawn-fade {
+  position: absolute; inset: 0; z-index: 9;
+  pointer-events: none; opacity: 0;
+}
+#fall-flash {
+  background: radial-gradient(ellipse at center,
+    rgba(255, 107, 74, 0) 40%,
+    rgba(255, 107, 74, 0.26) 76%,
+    rgba(255, 107, 74, 0.52) 100%);
+}
+#fall-flash.on { animation: fall-flash 1.1s ease-out; }
+@keyframes fall-flash {
+  0% { opacity: 0; }
+  10% { opacity: 1; }
+  26% { opacity: 0.3; }
+  40% { opacity: 0.72; }
+  100% { opacity: 0; }
+}
+#respawn-fade {
+  /* I44 2周目 (回 148): すないろ (明度 232) → さんごいろ (明度 136)。
+     白飛び (平均 192) の 原因は 明るい膜だった (scene は 134 で
+     正常)。5色の中で scene の 明度 (120〜145) に近いのは さんごだけ
+     — 膜を scene とほぼ同じ明度に して 白飛びを 消し (平均は scene
+     に 追いつく)、不透明も 下げて 道と 走り手が 通して 見えるように。
+     すみれ (101) だと 暗すぎて 平均 110 を 割る risk がある。 */
+  /* I44 3周目 (回 179): 白飛びの 真犯人の うち 膜の 分。さんご (255,107,74)
+     は R が 255 なので、道の 上面 (日ざしで R 220 前後・回 178 点検の
+     play 写真で 実測) に 重ねると 画素の 15.8% が R ≥ 235 の 白く 霞んだ
+     画素に なった。不透明を 0.62/0.50/0.38 → 0.35/0.28/0.21 に 下げた
+     (膜の R が 255 のままでも 道が 235 を 超えなく なる まで)。色は 5色の
+     組みの さんご のまま (番人 test-palette/test-palette-usage の 決まり)。
+     転送の 隠しは 保持 0.16 → 0.22 秒 + fall-flash + 「おとした…」の
+     文字が 担う (膜は 合図の 一層 に 薄く)。
+     露出 0.70→0.66・bloom 0.52→0.46・fog 100/320→122/344 と 一组。 */
+  background: radial-gradient(ellipse at center,
+    rgba(255, 107, 74, 0.35) 0%,
+    rgba(255, 107, 74, 0.28) 52%,
+    rgba(255, 107, 74, 0.21) 100%);
+}
+#respawn-fade.on { animation: respawn-fade 0.9s ease-out; }
+@keyframes respawn-fade {
+  0% { opacity: 1; }
+  /* 回 179 (I44 3周目): 保持 0.16 → 0.22 秒 — 膜が 薄く なった 分を
+     転送の 隠し時間で 補う (0.9 秒の 24%)。 */
+  24% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* I28 2周目 (回 74): 低い 窓 (スマホ 横向き・半分の 窓 など) — 高さが
+   足りないので 縦に 詰め込む (幅の media query とは 独立に 効く)。
+   中央の 大きな表示は vw 基準だと 低い 窓で はみ出す (1周目の clamp は
+   vw だった) ので vh 基準に 切り替える。
+   ※ media query は specificity を 上げないので、このブロックは
+     ファイルの 末尾に ある (上書きしたい 規則の 後ろ)。 */
+@media (max-height: 560px) {
+  #hud { gap: 6px; top: 6px; top: calc(6px + env(safe-area-inset-top, 0px)); }
+  .hud-box { font-size: 12px; padding: 4px 8px; border-radius: 8px; }
+  .hud-bar { margin-top: 3px; height: 4px; }
+  #center-main { font-size: clamp(34px, 9vh, 72px); }
+  #center-main.count { font-size: clamp(84px, 28vh, 190px); }
+  #center.small #center-main { font-size: clamp(24px, 6vh, 40px); }
+  #center-sub { font-size: clamp(12px, 2.6vh, 18px); margin-top: 6px; }
+  #center-flow { margin-top: 6px; font-size: clamp(12px, 2.4vh, 17px); gap: 8px; }
+  #title { padding: 2.5vh 4vw 2vh;
+    padding-top: calc(2.5vh + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(2vh + env(safe-area-inset-bottom, 0px)); }
+  .title-panel { padding: 16px 26px; }
+  .title-help { font-size: 12px; line-height: 1.6; }
+  .title-start { margin-top: 8px; font-size: 17px; }
+  /* I55: 低い 窓でも メニューと あそびかたが 収まるように 詰める
+     (I68: あそびかたは 2列 + 絵 — さらに 詰める) */
+  .title-menu { gap: 8px; margin-top: 10px; }
+  .menu-item { font-size: 15px; padding: 6px 16px; border-radius: 10px; }
+  .title-help-panel { padding: 14px 18px; }
+  .help-title { font-size: 18px; }
+  .help-h { font-size: 13px; margin-top: 10px; }
+  .help-flow { gap: 5px; margin-top: 7px; }
+  .flow-node { min-width: 60px; padding: 3px 8px; }
+  .flow-node .flow-n { font-size: 16px; }
+  .help-note { font-size: 11px; margin-top: 6px; }
+  .help-cols { gap: 14px; }
+  .help-cell { min-width: 150px; flex-basis: 200px; }
+  .key-row { font-size: 11.5px; margin: 5px 0; }
+  .key-row .keycap { font-size: 10.5px; padding: 0 7px 1px; }
+  .obs-item { margin: 4px 0; gap: 7px; }
+  .obs-fig { width: 52px; height: 36px; }
+  .obs-item b { font-size: 12px; }
+  .obs-item p { font-size: 10.5px; }
+  .help-close { margin-top: 10px; font-size: 12px; }
+  #go-result { font-size: clamp(28px, 8vh, 52px); }
+  #go-sub { margin-top: 8px; font-size: clamp(12px, 2.4vh, 16px); }
+  #go-stats { margin-top: 8px; gap: 4px; }
+  #go-stats .go-row { padding: 4px 8px; }
+}
+
+/* I59 (回 133): ラウンドの 終わりの 成績表 — 通った 走り手の
+   びん・なまえ・じかん を 3秒 見せて から 次へ (ui.js の
+   showRoundResults が 組み立てる)。中央の 結末表示 (#center) と
+   取り合わない よう 画面の 下 に 置く。
+   色は 5 色の組みのまま: 地=松青・ラベル=すないろ・数値=きんいろ・
+   自分の行=きんいろの縁 (光る物=きんいろ/I04)・脱落の順位=さんごいろ。 */
+#round-results {
+  position: absolute; left: 50%; bottom: 3.5vh; transform: translateX(-50%);
+  z-index: 10; pointer-events: none; text-align: center;
+  max-width: calc(100% - 24px);
+}
+#rr-title {
+  font-size: clamp(12px, 2.2vh, 16px);
+  color: rgba(242, 231, 206, 0.8);
+  letter-spacing: 0.14em;
+  margin-bottom: 6px;
+  text-shadow: 0 1px 3px rgba(14, 59, 67, 0.9);
+}
+#rr-rows {
+  display: flex; flex-direction: column; gap: 3px;
+  padding: 10px 14px;
+  background: linear-gradient(rgba(14, 59, 67, 0.86), rgba(14, 59, 67, 0.7));
+  border: 1px solid rgba(255, 194, 75, 0.45);
+  border-radius: 12px;
+}
+.rr-row {
+  display: grid;
+  /* I59 3周目 (回 193): 時間栏を 4.6em → 6.8em — 2位 以降の
+     リーダーとの 差 (+x.x・小さい 注記) が 収まる 幅に。
+     表は 中央 置き (max-width calc(100% - 24px)) なので 画面幅の
+     余裕の 中で 足りない 分だけ 広がるだけ。 */
+  grid-template-columns: 2.4em 7em 6.8em;
+  gap: 10px; align-items: baseline;
+  padding: 2px 10px; border-radius: 7px;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(12px, 2.2vh, 16px);
+  color: var(--sand);
+  text-shadow: 0 1px 2px rgba(14, 59, 67, 0.8);
+}
+.rr-head {
+  color: rgba(242, 231, 206, 0.65);
+  letter-spacing: 0.08em;
+  padding-bottom: 1px;
+}
+.rr-rank { color: var(--gold); font-weight: bold; text-align: right; }
+.rr-name { text-align: left; }
+.rr-time { color: var(--gold); font-weight: bold; text-align: right; }
+/* I59 3周目 (回 193): リーダーとの 差 — 時間の うしろの 小さい 注記
+   (入れ子 span・ui.js の mkRow が 作る)。すないろの 薄い 文字 —
+   きんいろの 時間が 主役で 差は 脇役 (2位 以降だけ 出る)。 */
+.rr-gap {
+  margin-left: 0.45em;
+  font-size: 0.78em;
+  font-weight: normal;
+  color: rgba(242, 231, 206, 0.6);
+}
+/* 自分の行 — きんいろの縁と うっるい 地で 目立たせる (I04: 光る=きんいろ) */
+.rr-you {
+  position: relative;   /* I59 3周目: ::after の 後光の 錨 */
+  background: rgba(255, 194, 75, 0.14);
+  border: 1px solid rgba(255, 194, 75, 0.85);
+  box-shadow: 0 0 12px rgba(255, 194, 75, 0.25), inset 0 0 8px rgba(255, 194, 75, 0.08);
+  font-weight: 900;
+}
+/* I59 3周目 (回 193): 自分の行を もう一段 目立たせる —
+   (1) 後光が のんびり 呼吸する (menuSelPulse と 同じ 2.4s の
+       ゆそ — 静止した 後光は .rr-you の box-shadow の まま
+       で、animation は ::after の 脈動な 後光を 重ねるだけ)。
+   (2) なまえの 前に きんいろの ちいさな ひし (◆) — I55 3周目
+       の メニューの 選びの しるし と 同じ 設計言語。
+   動きを 控える 人へ: 脈動は 止める (静止した 後光と ◆は 残る)。
+   色は きんいろ のみ (I04)・rgba の 三つ組は 5色のみ (番人 (B))。 */
+.rr-you::after {
+  content: '';
+  position: absolute; inset: 0;
+  border-radius: 7px;
+  pointer-events: none;
+  animation: rrYouPulse 2.4s ease-in-out infinite;
+}
+@keyframes rrYouPulse {
+  0%, 100% { box-shadow: 0 0 8px rgba(255, 194, 75, 0.16); }
+  50% { box-shadow: 0 0 22px rgba(255, 194, 75, 0.45); }
+}
+.rr-you .rr-name::before {
+  content: '◆';
+  color: var(--gold);
+  font-size: 0.72em;
+  margin-right: 0.4em;
+  text-shadow: 0 0 6px rgba(255, 194, 75, 0.7);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rr-you::after { animation: none; }
+}
+/* I59 2周目 (回 163): 脱落した時の 切り分けの 線 — 「通れる ここまで」
+   (すないろの 薄い 文字・さんごいろの 縁の ドットで 危ない所と
+   揃える — I04)。自分の行 (rr-you rr-out) の 上に 置く。 */
+.rr-cut {
+  color: rgba(242, 231, 206, 0.55);
+  font-size: 0.82em;
+  letter-spacing: 0.18em;
+  text-align: center;
+  padding-top: 5px;
+  margin-top: 3px;
+  border-top: 1px dashed rgba(255, 107, 74, 0.55);
+}
+/* I59 2周目: 脱落した自分の行 — 順位と じかんを さんごいろに
+   (脱落 = さんごいろ・I04)。縁は rr-you の きんいろのまま
+   (自分の行は 常に きんいろで 目立つ)。 */
+.rr-out .rr-rank, .rr-out .rr-time { color: var(--coral); }
+/* 脱落した時 — 何位だったか (さんごいろ = 危ない/脱落 の色・I04) */
+#rr-me {
+  margin-top: 6px;
+  font-size: clamp(14px, 2.6vh, 19px);
+  font-weight: 900;
+  color: var(--coral);
+  text-shadow: 0 1px 3px rgba(14, 59, 67, 0.9);
+}
+/* 表が 一段 浮き上がる (ui.js が class を 付け直して 再生 — _replayAnim)。
+   #round-results は translateX(-50%) で 中央 置きなので keyframe に 含む。 */
+@keyframes rr-in {
+  from { opacity: 0; transform: translate(-50%, 14px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+#round-results.rr-in { animation: rr-in 0.4s ease both; }
+/* 行は 一段ずつ 浮き上がる (go-in を 使い回す — 行は 毎回 作り直されるので
+   再生は 自動。delay は ui.js が inline で ずらす)。 */
+@media (max-height: 560px) {
+  #round-results { bottom: 2vh; }
+  #rr-rows { gap: 2px; padding: 6px 10px; }
+  .rr-row { padding: 1px 8px; }
+  #rr-title { margin-bottom: 3px; }
+}

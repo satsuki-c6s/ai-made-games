@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>風車谷ドリフト杯</title>
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">
+{ "imports": {
+    "three": "./vendor/three/three.module.js",
+    "three/addons/": "./vendor/three/addons/"
+} }
+</script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<!-- 遊ぶ画面の HUD -->
+<div id="hud" class="hidden">
+  <div id="hud-left">
+    <div id="hud-pos-panel"><span id="hud-pos-num">8</span><span id="hud-pos-unit">位</span></div>
+    <div id="hud-lap">周 1/3</div>
+  </div>
+  <div id="hud-right">
+    <div id="hud-time">0:00.000</div>
+    <canvas id="minimap" width="150" height="150"></canvas>
+  </div>
+  <div id="hud-item">
+    <canvas id="hud-item-icon" width="56" height="56"></canvas>
+    <span id="hud-item-name">—</span>
+  </div>
+  <div id="hud-speed">
+    <canvas id="speed-gauge" width="150" height="100"></canvas>
+    <div id="hud-speed-num">0<span> km/h</span></div>
+  </div>
+</div>
+
+<!-- 最後の周の知らせ -->
+<div id="final-lap" class="hidden">最後の周!</div>
+
+<!-- カウント -->
+<div id="countdown" class="hidden"></div>
+
+<!-- タイトル画面 -->
+<div id="title" class="overlay">
+  <div class="panel">
+    <h1>風車谷ドリフト杯</h1>
+    <p class="sub">昼の谷を、8 台で 3 周。</p>
+    <p class="course">コース 1「風車谷」</p>
+    <p class="start blink">Enter か クリック ではじめる</p>
+    <p class="keys">W/↑ アクセル ・ A D/← → 曲がる ・ S/↓ ブレーキ ・ Shift ドリフト ・ E 道具 ・ R 走り直し</p>
+  </div>
+</div>
+
+<!-- 結果画面 -->
+<div id="result" class="overlay hidden">
+  <div class="panel">
+    <h2>結果</h2>
+    <p id="result-rank"></p>
+    <ol id="result-list"></ol>
+    <p class="start blink">Enter か クリック で、もう一度</p>
+  </div>
+</div>
+
+<script type="module" src="./main.js"></script>
+</body>
+</html>

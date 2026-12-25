@@ -1,0 +1,24 @@
+// state.js — 点検用の口 getState() の中身 (main.js の window.__game.getState が呼ぶ)。
+// 回 23: 遊びの決まりを描画から分けた。このファイルは DOM も three も触らないので
+// node でそのまま試せる (tools/state-check.mjs が全 phase の値を検証する)。
+//
+// 9 キーは RULES で凍結:
+//   { phase, round, playerWins, botWins, timeLeft, hp, ammo, reserve, botsAlive }
+// phase は 'title' | 'play' | 'roundEnd' | 'gameOver' の 4 値 (countdown は
+// phase 'play' のうち countdownT > 0 で表す。RULES の契約を変えないため)。
+export function readState(game, player, bots){
+  return {
+    phase: game.phase,
+    round: game.round,
+    playerWins: game.playerWins,
+    botWins: game.botWins,
+    // timeLeft は 0 未満にならないよう clamp する:
+    // 時間切れの瞬間、stepPlay が dt を引いた後の値が -0.003 のような負の小数になりうる
+    // (判定は引いた後)。HUD は 0:00 を出すので getState() も 0 と一致させる (回 23 の修正)。
+    timeLeft: Math.max(0, game.timeLeft),
+    hp: player.hp,
+    ammo: player.ammo,
+    reserve: player.reserve,
+    botsAlive: bots.filter(b => b.alive).length,
+  };
+}
