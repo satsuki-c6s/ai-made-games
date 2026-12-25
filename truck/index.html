@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>のせのせ引っ越し便</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #22303c; }
+  #wrap { position: relative; width: 1280px; height: 720px; margin: 0 auto; }
+  canvas { display: block; width: 1280px; height: 720px; }
+  /* 下の帯 (y = 640〜720) の字。帯の絵 (次の家具の絵) が隠れないよう、
+     字每一个にだけ暗い色を付ける */
+  #hud {
+    position: absolute; left: 0; top: 640px; width: 1280px; height: 80px;
+    display: flex; align-items: center; gap: 28px;
+    font: 20px sans-serif; color: #f2f6f9;
+  }
+  #hud [data-hud] { padding: 6px 10px; background: rgba(34, 48, 60, 0.85); border-radius: 6px; }
+  #hud [data-hud="next"] { margin-left: auto; margin-right: 24px; }
+  /* 題の画面 */
+  #title {
+    position: absolute; left: 0; top: 90px; width: 1280px;
+    text-align: center; color: #1e3346;
+  }
+  #title h1 { font: bold 56px sans-serif; margin: 0 0 10px; }
+  #title p { font: 22px sans-serif; margin: 0 0 24px; }
+  #title button, #lose button {
+    font: 24px sans-serif; padding: 10px 32px; cursor: pointer;
+    background: #e8542f; color: #fff; border: 0; border-radius: 8px;
+  }
+  #lose, #win {
+    position: absolute; left: 340px; top: 250px; width: 600px;
+    text-align: center; color: #f2f6f9; display: none;
+    background: rgba(34, 48, 60, 0.9); border-radius: 12px; padding: 24px 0 32px;
+  }
+  #lose h2, #win h2 { font: bold 44px sans-serif; margin: 0 0 12px; }
+  #lose p, #win p { font: 22px sans-serif; margin: 0 0 20px; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="1280" height="720"></canvas>
+
+  <!-- 題の画面 -->
+  <div id="title">
+    <h1>のせのせ引っ越し便</h1>
+    <p>Enter か「はじめる」で出発</p>
+    <button data-btn="start">はじめる</button>
+  </div>
+
+  <!-- 終わりの画面 ( lose のときだけ ) -->
+  <div id="lose">
+    <h2>もうだめ…</h2>
+    <p>やり直しが尽きました</p>
+    <button data-btn="retry">もう一度</button>
+  </div>
+
+  <!-- 終わりの画面 ( win のときだけ: 点と運んだ家具の数 §6 ) -->
+  <div id="win">
+    <h2>引っ越し完了</h2>
+    <p id="winScore">点 0・運んだ家具 0 個</p>
+    <button data-btn="retry">もう一度</button>
+  </div>
+
+  <!-- 下の帯の字 (§1) -->
+  <div id="hud">
+    <span data-hud="stage">面 1</span>
+    <span data-hud="score">点 0</span>
+    <span data-hud="retries">やり直し ◯◯◯</span>
+    <span data-hud="flags">旗 あと 2 本</span>
+    <span data-hud="next">次の家具: 1 番</span>
+  </div>
+</div>
+
+<script src="vendor/matter/matter.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
