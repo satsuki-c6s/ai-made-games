@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>ころころ鏡もち</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; background: #E8DFC8; overflow: hidden;
+               user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
+  body { display: flex; align-items: center; justify-content: center; }
+  /* 回20: 指でも遊べる。触った所へすぐ動き・離した時に落とす。
+     指のスクロールや拡大で画面が動かないようにする */
+  canvas { display: block; touch-action: none; -webkit-tap-highlight-color: transparent; }
+</style>
+</head>
+<body>
+<canvas id="game" width="1280" height="720"></canvas>
+<script src="vendor/matter/matter.min.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
