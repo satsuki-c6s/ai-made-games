@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>ころころ鏡もち</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: #B9A88A; /* 縁側の外。明るい茶 */
+    overflow: hidden;
+  }
+  body {
+    display: flex; align-items: center; justify-content: center;
+  }
+  #game {
+    display: block;
+    /* 形を保ったまま拡大縮小は js で setting する */
+    image-rendering: auto;
+    /* 指でも遊べる: 画面のスクロール・ズームのジェスチャを止める (第20回) */
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="game" width="1280" height="720"></canvas>
+<script src="vendor/matter/matter.min.js"></script>
+<script src="js/draw.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

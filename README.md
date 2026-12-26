@@ -11,6 +11,7 @@
 | ゲーム | 作った AI | 使った PC | 時間 | |
 |---|---|---|---|---|
 | [ころころ鏡もち](mochi/) | Qwen4-35B-A3B | RTX 5080 (16GB) の PC 1 台 | 10 時間 | [遊ぶ](https://satsuki-c6s.github.io/ai-made-games/mochi/) ・ [動画](https://youtu.be/F1IkjPSQrEA) |
+| [ころころ鏡もち (RTX 5060 Ti の PC で作った物)](mochi-5060ti/) | Qwen4-35B-A3B | RTX 5060 Ti (16GB) の PC 1 台 | 10 時間 | [遊ぶ](https://satsuki-c6s.github.io/ai-made-games/mochi-5060ti/) |
 | [のせのせ引っ越し便](truck/) | Qwen4-35B-A3B | M1 Pro (32GB) の Mac 1 台 | 10 時間 | [遊ぶ](https://satsuki-c6s.github.io/ai-made-games/truck/) ・ [動画](https://youtu.be/ugDAX8HWE5g) |
 | [おかしの箱づめ日和](okashi/) | Qwen4-35B-A3B | RTX 5080 16GB の PC 1 台 | 10 時間 | [遊ぶ](https://satsuki-c6s.github.io/ai-made-games/okashi/) ・ [動画](https://youtu.be/81d8KVjx2DY) |
 | [タイル職人](tile/) | Qwen4-35B-A3B | RTX 5060 Ti 16GB の PC 1 台 | 10 時間 | [遊ぶ](https://satsuki-c6s.github.io/ai-made-games/tile/) ・ [動画](https://youtu.be/C6nFl-D3uhY) |
@@ -82,7 +83,7 @@
 
 1. [コードの置き場](https://github.com/satsuki-c6s/ai-made-games) の緑の「Code」ボタンを押して、「Download ZIP」を選びます
 2. 出てきた ZIP を解凍します
-3. ゲームのフォルダの `index.html` をダブルクリックします。この方法で動くのは `mochi`・`tile`・`yuyake-tiles`・`hikaridane/rtx3060-1`・`hikaridane/rtx3060-2`・`hikaridane/rtx3060-3`・`hikaridane/rtx5060ti-1`・`hikaridane/rtx5060ti-2`・`hikaridane/rtx5060ti-3`・`hikaridane/rtx5070ti-1`・`hikaridane/rtx5070ti-2`・`hikaridane/rtx5070ti-3` です。ほかは、ブラウザが読みこみを止めるので、2 つ目の方法で開いてください
+3. ゲームのフォルダの `index.html` をダブルクリックします。この方法で動くのは `mochi`・`mochi-5060ti`・`tile`・`yuyake-tiles`・`hikaridane/rtx3060-1`・`hikaridane/rtx3060-2`・`hikaridane/rtx3060-3`・`hikaridane/rtx5060ti-1`・`hikaridane/rtx5060ti-2`・`hikaridane/rtx5060ti-3`・`hikaridane/rtx5070ti-1`・`hikaridane/rtx5070ti-2`・`hikaridane/rtx5070ti-3` です。ほかは、ブラウザが読みこみを止めるので、2 つ目の方法で開いてください
 
 ### 2. 自分の PC の中のサーバーで開く (Node.js が要ります)
 
