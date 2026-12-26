@@ -10,7 +10,7 @@
 
 | ゲーム | 作った AI | 使った PC | 時間 | |
 |---|---|---|---|---|
-| [整備士ひとり、ロボ一万](seibishi-2/) | Qwen4-35B-A3B | RTX 5080 (16GB) の PC 1 台 | 約 15 時間 | [遊ぶ](https://satsuki-c6s.github.io/ai-made-games/seibishi-2/) |
+| [整備士ひとり、ロボ一万](seibishi-2/) | Qwen4-35B-A3B | RTX 5080 (16GB) の PC 1 台 | 約 15 時間 | [遊ぶ](https://satsuki-c6s.github.io/ai-made-games/seibishi-2/) ・ [動画](https://youtu.be/QORHX0Gx-XM) |
 | [ころころ鏡もち](mochi/) | Qwen4-35B-A3B | RTX 5080 (16GB) の PC 1 台 | 10 時間 | [遊ぶ](https://satsuki-c6s.github.io/ai-made-games/mochi/) ・ [動画](https://youtu.be/F1IkjPSQrEA) |
 | [ころころ鏡もち (RTX 5060 Ti の PC で作った物)](mochi-5060ti/) | Qwen4-35B-A3B | RTX 5060 Ti (16GB) の PC 1 台 | 10 時間 | [遊ぶ](https://satsuki-c6s.github.io/ai-made-games/mochi-5060ti/) ・ [動画](https://youtu.be/G8hD07VfnNs) |
 | [のせのせ引っ越し便](truck/) | Qwen4-35B-A3B | M1 Pro (32GB) の Mac 1 台 | 10 時間 | [遊ぶ](https://satsuki-c6s.github.io/ai-made-games/truck/) ・ [動画](https://youtu.be/ugDAX8HWE5g) |
