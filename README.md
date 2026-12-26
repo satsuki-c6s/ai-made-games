@@ -11,7 +11,7 @@
 | ゲーム | 作った AI | 使った PC | 時間 | |
 |---|---|---|---|---|
 | [ころころ鏡もち](mochi/) | Qwen4-35B-A3B | RTX 5080 (16GB) の PC 1 台 | 10 時間 | [遊ぶ](https://satsuki-c6s.github.io/ai-made-games/mochi/) ・ [動画](https://youtu.be/F1IkjPSQrEA) |
-| [ころころ鏡もち (RTX 5060 Ti の PC で作った物)](mochi-5060ti/) | Qwen4-35B-A3B | RTX 5060 Ti (16GB) の PC 1 台 | 10 時間 | [遊ぶ](https://satsuki-c6s.github.io/ai-made-games/mochi-5060ti/) |
+| [ころころ鏡もち (RTX 5060 Ti の PC で作った物)](mochi-5060ti/) | Qwen4-35B-A3B | RTX 5060 Ti (16GB) の PC 1 台 | 10 時間 | [遊ぶ](https://satsuki-c6s.github.io/ai-made-games/mochi-5060ti/) ・ [動画](https://youtu.be/G8hD07VfnNs) |
 | [のせのせ引っ越し便](truck/) | Qwen4-35B-A3B | M1 Pro (32GB) の Mac 1 台 | 10 時間 | [遊ぶ](https://satsuki-c6s.github.io/ai-made-games/truck/) ・ [動画](https://youtu.be/ugDAX8HWE5g) |
 | [おかしの箱づめ日和](okashi/) | Qwen4-35B-A3B | RTX 5080 16GB の PC 1 台 | 10 時間 | [遊ぶ](https://satsuki-c6s.github.io/ai-made-games/okashi/) ・ [動画](https://youtu.be/81d8KVjx2DY) |
 | [タイル職人](tile/) | Qwen4-35B-A3B | RTX 5060 Ti 16GB の PC 1 台 | 10 時間 | [遊ぶ](https://satsuki-c6s.github.io/ai-made-games/tile/) ・ [動画](https://youtu.be/C6nFl-D3uhY) |
