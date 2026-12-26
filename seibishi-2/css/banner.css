@@ -1,0 +1,93 @@
+/* 041a → 041b → 051j: 出来事の名前の帯 (js/banner.js)。画面上部 (時計・工具・直した数の下) に出るリボンの帯。
+   上から 12.8vh (1280 × 720 で 92px)・高さ 80px。
+   051j: 帯と旗の全体を x 330〜950 (まん中 640) に収める。帯のはば --eb-w =
+   min(532px, 41.5%) + 旗のはしからの隔たり 44px × 2 = 全体 620px まで。
+   左上の札と画面の外の印と重ならない。字の大きさは変えない。 */
+#event-banner {
+  position: absolute;
+  left: 0;
+  top: 12.8vh;
+  width: 100%;
+  pointer-events: none;
+  z-index: 30;
+  will-change: transform;
+  --eb-w: min(532px, 41.5%);
+}
+
+/* リボンの帯: 両はしは切りこみ (clip-path)。上下に濃いふち 6px は JS が色を替える。 */
+.eb-band {
+  box-sizing: border-box;
+  width: var(--eb-w);
+  margin: 0 auto;
+  height: 80px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  background: #ff8a1f;
+  border-top: 6px solid #7c3a00;
+  border-bottom: 6px solid #7c3a00;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 26px) 50%, 100% 100%, 0 100%, 26px 50%);
+}
+
+/* 051m: 長い文の時は js/banner.js が inline の font-size で小さくする
+   (名前は 44px から・一番小さく 26px。内側 = 帯のはば − 左右 38px)。 */
+.eb-name {
+  font-size: 44px;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+/* 051m: 同じく js/banner.js が要る時だけ inline で小さくする (20px から・一番小さく 14px)。 */
+.eb-sub {
+  font-size: 20px;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.1;
+  white-space: nowrap;
+  text-shadow: 0 2px 0 rgba(60, 30, 10, 0.55);
+}
+
+/* 帯の左右の小さな三角の旗 (3 つずつ)。041b: 帯のはしから 14px 外に置く。
+   051j: 帯と旗の全体が x 330〜950 に収まる様、帯のはばを 532px までに収めた。
+   44px = はしからの隔たり 14px + 旗のはば 30px。 */
+.eb-flag {
+  position: absolute;
+  width: 30px;
+  height: 24px;
+  top: 50%;
+  margin-top: -12px;
+}
+.eb-flag-l { clip-path: polygon(100% 0, 0 50%, 100% 100%); }
+.eb-flag-r { clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.eb-fl0 { background: #ffd23c; }
+.eb-fl1 { background: #ffffff; }
+.eb-fl2 { background: #ff8a1f; }
+/* 旗は帯のふちの外側 (切りこみの所) に 3 段重ねる。横は帯のはしから 14px 外。 */
+.eb-flag-l { left: calc(50% - var(--eb-w) / 2 - 44px); }
+.eb-flag-r { right: calc(50% - var(--eb-w) / 2 - 44px); }
+.eb-flag-l.eb-fl0 { margin-top: -46px; }
+.eb-flag-l.eb-fl1 { margin-top: -12px; }
+.eb-flag-l.eb-fl2 { margin-top: 22px; }
+.eb-flag-r.eb-fl0 { margin-top: -46px; }
+.eb-flag-r.eb-fl1 { margin-top: -12px; }
+.eb-flag-r.eb-fl2 { margin-top: 22px; }
+
+/* 紙ふぶき (みごと! の時だけ)。 */
+.eb-conf {
+  position: absolute;
+  top: -24px;
+  width: 10px;
+  height: 14px;
+  border-radius: 2px;
+  animation-name: eb-fall;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+@keyframes eb-fall {
+  from { transform: translateY(0) rotate(0deg); opacity: 1; }
+  to { transform: translateY(72vh) rotate(620deg); opacity: 0; }
+}

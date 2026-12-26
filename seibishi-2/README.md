@@ -1,0 +1,365 @@
+# 整備士ひとり、ロボ一万
+
+動くだけで攻撃が出るゲームの続編です。頭のねじがゆるんだロボの大群を、工具で直しながら 5 分生き残り、最後の大物を直します。場所は 4 つ (工場の庭・港の岸壁・部品倉庫・発電所の屋上) あります。「整備士ひとり、ロボ三千」(seibishi) から作り始め、前の回で動かなかった 4 つの工具を直してから、ロボ・場所・アイテム・出来事を増やしました。
+
+![港の岸壁で、頭にねじの付いた赤いロボの大群が整備士に押し寄せている画面](../images/seibishi-2.jpg)
+
+ブラウザで遊ぶ: https://satsuki-c6s.github.io/ai-made-games/seibishi-2/
+
+手元で動かす: [置き場の説明](../README.md#手元で動かす) の 2 つ目の方法で動かします
+
+- 遊び方: 矢印キーか W・A・S・D キーで動くだけです (攻撃は自動)。工具は、出てきた 3 枚の札から 1〜3 キーかクリックで選びます。始める時は Enter キー、止める時は Esc キー、M キーで音を消せます
+- 作った AI: Qwen4-35B-A3B (UD-IQ4_XS (Unsloth の GGUF・12 月 4 日の版))。動かすソフトは Strata 0.2.29
+- 使った PC: 家の PC 1 台 (RTX 5080 16GB・メモリ 64GB)
+- 時間: 頼み 213 個。AI が書いていた時間は約 15.4 時間、点検も入れて約 19.7 時間
+- 人がした事: この回は、AI の力を測る回ではなく、できるだけ良くする回です。ロボや、場所や、アイテム、出来事を増やす事は、人が決めました。中身の案と、直しの頼みの文は、監督役の別の AI (Claude) が書きました。ゲームのファイルを書いたのは、全部、家の PC の AI です。ただし、213 個の頼みのうち約 30 個には、短い見本のコードか数の表が付いています
+- このバージョン: 213 個目の頼みの後の物 (最後のバージョン)
+- 動くだけで攻撃が出る、よく知られた遊びの型を使っています
+
+分かっている事:
+
+- スマートフォンの実物では試していません
+- 人が遊んで楽しいかは、測っていません
+
+コードを書いたのは AI だけです。途中で人が足した指示は、上の「人がした事」に書きました。さらに指示を足せば、もっと良くなる可能性があります。人が遊んで楽しいかは、測っていません。
+
+## コード
+
+AI が書いたままです。1 字も直していません。遊ぶ時に使わない点検用の file は外しました (名前は [DIFF.md](../DIFF.md))。
+
+- [css/banner.css](css/banner.css) … 93 行
+- [css/cards.css](css/cards.css) … 232 行
+- [css/guide.css](css/guide.css) … 64 行
+- [css/screens.css](css/screens.css) … 400 行
+- [index.html](index.html) … 435 行
+- [js/audio-baku.js](js/audio-baku.js) … 56 行
+- [js/audio-bara.js](js/audio-bara.js) … 51 行
+- [js/audio-bigbeam.js](js/audio-bigbeam.js) … 75 行
+- [js/audio-box.js](js/audio-box.js) … 103 行
+- [js/audio-chart.js](js/audio-chart.js) … 79 行
+- [js/audio-dekakoro.js](js/audio-dekakoro.js) … 136 行
+- [js/audio-dekamogu.js](js/audio-dekamogu.js) … 157 行
+- [js/audio-dekatate.js](js/audio-dekatate.js) … 181 行
+- [js/audio-fan.js](js/audio-fan.js) … 155 行
+- [js/audio-fence.js](js/audio-fence.js) … 95 行
+- [js/audio-fusion.js](js/audio-fusion.js) … 127 行
+- [js/audio-goal.js](js/audio-goal.js) … 46 行
+- [js/audio-housou.js](js/audio-housou.js) … 47 行
+- [js/audio-ikari.js](js/audio-ikari.js) … 48 行
+- [js/audio-items.js](js/audio-items.js) … 187 行
+- [js/audio-kaminari.js](js/audio-kaminari.js) … 76 行
+- [js/audio-kin.js](js/audio-kin.js) … 99 行
+- [js/audio-maigo.js](js/audio-maigo.js) … 62 行
+- [js/audio-march.js](js/audio-march.js) … 43 行
+- [js/audio-nao.js](js/audio-nao.js) … 113 行
+- [js/audio-partfall.js](js/audio-partfall.js) … 91 行
+- [js/audio-popup.js](js/audio-popup.js) … 138 行
+- [js/audio-report.js](js/audio-report.js) … 77 行
+- [js/audio-rivet.js](js/audio-rivet.js) … 145 行
+- [js/audio-roller.js](js/audio-roller.js) … 149 行
+- [js/audio-sea.js](js/audio-sea.js) … 61 行
+- [js/audio-soko.js](js/audio-soko.js) … 138 行
+- [js/audio-taabin.js](js/audio-taabin.js) … 125 行
+- [js/audio-tank.js](js/audio-tank.js) … 108 行
+- [js/audio-tate.js](js/audio-tate.js) … 70 行
+- [js/audio-torokko.js](js/audio-torokko.js) … 119 行
+- [js/audio-twister.js](js/audio-twister.js) … 50 行
+- [js/audio-twistring.js](js/audio-twistring.js) … 62 行
+- [js/audio.js](js/audio.js) … 374 行
+- [js/audiograph.js](js/audiograph.js) … 70 行
+- [js/bakusfx.js](js/bakusfx.js) … 52 行
+- [js/banner.js](js/banner.js) … 225 行
+- [js/beltguide.js](js/beltguide.js) … 31 行
+- [js/bigtext.js](js/bigtext.js) … 158 行
+- [js/blasttext.js](js/blasttext.js) … 169 行
+- [js/book.js](js/book.js) … 108 行
+- [js/bookpics.js](js/bookpics.js) … 348 行
+- [js/booktext.js](js/booktext.js) … 30 行
+- [js/bookui.js](js/bookui.js) … 320 行
+- [js/cards.js](js/cards.js) … 342 行
+- [js/combo.js](js/combo.js) … 275 行
+- [js/effectbar.js](js/effectbar.js) … 144 行
+- [js/endtext.js](js/endtext.js) … 47 行
+- [js/fanguide.js](js/fanguide.js) … 28 行
+- [js/fontsize.js](js/fontsize.js) … 12 行
+- [js/footsteps.js](js/footsteps.js) … 50 行
+- [js/fusioncard.js](js/fusioncard.js) … 100 行
+- [js/goals.js](js/goals.js) … 178 行
+- [js/goalsui.js](js/goalsui.js) … 245 行
+- [js/goaltoast.js](js/goaltoast.js) … 140 行
+- [js/goldend.js](js/goldend.js) … 68 行
+- [js/guide.js](js/guide.js) … 120 行
+- [js/hud-boss.js](js/hud-boss.js) … 100 行
+- [js/hud.js](js/hud.js) … 351 行
+- [js/input.js](js/input.js) … 135 行
+- [js/itemicon.js](js/itemicon.js) … 156 行
+- [js/killparts.js](js/killparts.js) … 36 行
+- [js/kinmark.js](js/kinmark.js) … 80 行
+- [js/kintext.js](js/kintext.js) … 31 行
+- [js/liftflytext.js](js/liftflytext.js) … 51 行
+- [js/lightmode.js](js/lightmode.js) … 15 行
+- [js/maigotext.js](js/maigotext.js) … 143 行
+- [js/main.js](js/main.js) … 201 行
+- [js/music-amb.js](js/music-amb.js) … 87 行
+- [js/music-end.js](js/music-end.js) … 30 行
+- [js/music-okujo.js](js/music-okujo.js) … 50 行
+- [js/music-port.js](js/music-port.js) … 30 行
+- [js/music-soko.js](js/music-soko.js) … 38 行
+- [js/music-taiko.js](js/music-taiko.js) … 23 行
+- [js/music.js](js/music.js) … 400 行
+- [js/naoguide.js](js/naoguide.js) … 82 行
+- [js/pad.js](js/pad.js) … 86 行
+- [js/pause.js](js/pause.js) … 208 行
+- [js/perfhint.js](js/perfhint.js) … 41 行
+- [js/portamb.js](js/portamb.js) … 91 行
+- [js/porttext.js](js/porttext.js) … 129 行
+- [js/raintext.js](js/raintext.js) … 30 行
+- [js/report.js](js/report.js) … 192 行
+- [js/reportchart.js](js/reportchart.js) … 147 行
+- [js/save.js](js/save.js) … 169 行
+- [js/screens.js](js/screens.js) … 29 行
+- [js/settingsui.js](js/settingsui.js) … 278 行
+- [js/sfxlimit.js](js/sfxlimit.js) … 57 行
+- [js/shake.js](js/shake.js) … 6 行
+- [js/sim.js](js/sim.js) … 22 行
+- [js/sim/blast.js](js/sim/blast.js) … 86 行
+- [js/sim/boss.js](js/sim/boss.js) … 36 行
+- [js/sim/core.js](js/sim/core.js) … 283 行
+- [js/sim/crowd.js](js/sim/crowd.js) … 84 行
+- [js/sim/data.js](js/sim/data.js) … 58 行
+- [js/sim/events/fence.js](js/sim/events/fence.js) … 128 行
+- [js/sim/events/housou.js](js/sim/events/housou.js) … 27 行
+- [js/sim/events/index.js](js/sim/events/index.js) … 107 行
+- [js/sim/events/kin.js](js/sim/events/kin.js) … 129 行
+- [js/sim/events/maigo.js](js/sim/events/maigo.js) … 112 行
+- [js/sim/events/march.js](js/sim/events/march.js) … 109 行
+- [js/sim/events/rain.js](js/sim/events/rain.js) … 104 行
+- [js/sim/events/roller.js](js/sim/events/roller.js) … 119 行
+- [js/sim/events/torokko.js](js/sim/events/torokko.js) … 128 行
+- [js/sim/fixed.js](js/sim/fixed.js) … 12 行
+- [js/sim/fusions/index.js](js/sim/fusions/index.js) … 20 行
+- [js/sim/fusions/kaminari.js](js/sim/fusions/kaminari.js) … 64 行
+- [js/sim/fusions/koujitai.js](js/sim/fusions/koujitai.js) … 101 行
+- [js/sim/fusions/tatsumaki.js](js/sim/fusions/tatsumaki.js) … 103 行
+- [js/sim/fx.js](js/sim/fx.js) … 125 行
+- [js/sim/hurt.js](js/sim/hurt.js) … 14 行
+- [js/sim/items/battery.js](js/sim/items/battery.js) … 19 行
+- [js/sim/items/bell.js](js/sim/items/bell.js) … 13 行
+- [js/sim/items/crates.js](js/sim/items/crates.js) … 96 行
+- [js/sim/items/goldscrew.js](js/sim/items/goldscrew.js) … 12 行
+- [js/sim/items/helmet.js](js/sim/items/helmet.js) … 40 行
+- [js/sim/items/index.js](js/sim/items/index.js) … 58 行
+- [js/sim/items/lift.js](js/sim/items/lift.js) … 101 行
+- [js/sim/items/magcan.js](js/sim/items/magcan.js) … 11 行
+- [js/sim/items/pump.js](js/sim/items/pump.js) … 69 行
+- [js/sim/kills.js](js/sim/kills.js) … 138 行
+- [js/sim/kinds/baku.js](js/sim/kinds/baku.js) … 37 行
+- [js/sim/kinds/bara.js](js/sim/kinds/bara.js) … 46 行
+- [js/sim/kinds/bis.js](js/sim/kinds/bis.js) … 106 行
+- [js/sim/kinds/dekakoro.js](js/sim/kinds/dekakoro.js) … 163 行
+- [js/sim/kinds/dekamogu.js](js/sim/kinds/dekamogu.js) … 179 行
+- [js/sim/kinds/dekatate.js](js/sim/kinds/dekatate.js) … 215 行
+- [js/sim/kinds/don.js](js/sim/kinds/don.js) … 48 行
+- [js/sim/kinds/gotsu.js](js/sim/kinds/gotsu.js) … 9 行
+- [js/sim/kinds/hane.js](js/sim/kinds/hane.js) … 9 行
+- [js/sim/kinds/ikari.js](js/sim/kinds/ikari.js) … 209 行
+- [js/sim/kinds/index.js](js/sim/kinds/index.js) … 24 行
+- [js/sim/kinds/koro.js](js/sim/kinds/koro.js) … 9 行
+- [js/sim/kinds/last.js](js/sim/kinds/last.js) … 48 行
+- [js/sim/kinds/mid.js](js/sim/kinds/mid.js) … 10 行
+- [js/sim/kinds/mini.js](js/sim/kinds/mini.js) … 11 行
+- [js/sim/kinds/mogu.js](js/sim/kinds/mogu.js) … 91 行
+- [js/sim/kinds/nao.js](js/sim/kinds/nao.js) … 116 行
+- [js/sim/kinds/roles.js](js/sim/kinds/roles.js) … 29 行
+- [js/sim/kinds/taabin.js](js/sim/kinds/taabin.js) … 281 行
+- [js/sim/kinds/taisho.js](js/sim/kinds/taisho.js) … 170 行
+- [js/sim/kinds/tate.js](js/sim/kinds/tate.js) … 56 行
+- [js/sim/kinds/walk.js](js/sim/kinds/walk.js) … 25 行
+- [js/sim/level.js](js/sim/level.js) … 51 行
+- [js/sim/marks.js](js/sim/marks.js) … 10 行
+- [js/sim/rivets.js](js/sim/rivets.js) … 81 行
+- [js/sim/screws.js](js/sim/screws.js) … 152 行
+- [js/sim/spawn.js](js/sim/spawn.js) … 179 行
+- [js/sim/stages/index.js](js/sim/stages/index.js) … 14 行
+- [js/sim/stages/okujo.js](js/sim/stages/okujo.js) … 282 行
+- [js/sim/stages/port.js](js/sim/stages/port.js) … 175 行
+- [js/sim/stages/soko.js](js/sim/stages/soko.js) … 367 行
+- [js/sim/stages/yard.js](js/sim/stages/yard.js) … 29 行
+- [js/sim/tanks.js](js/sim/tanks.js) … 92 行
+- [js/sim/tools/common.js](js/sim/tools/common.js) … 44 行
+- [js/sim/tools/den.js](js/sim/tools/den.js) … 64 行
+- [js/sim/tools/drone.js](js/sim/tools/drone.js) … 80 行
+- [js/sim/tools/index.js](js/sim/tools/index.js) … 35 行
+- [js/sim/tools/jisyaku.js](js/sim/tools/jisyaku.js) … 53 行
+- [js/sim/tools/neji.js](js/sim/tools/neji.js) … 72 行
+- [js/sim/tools/spana.js](js/sim/tools/spana.js) … 42 行
+- [js/sim/tools/tekkotsu.js](js/sim/tools/tekkotsu.js) … 83 行
+- [js/songdata.js](js/songdata.js) … 126 行
+- [js/soundframe.js](js/soundframe.js) … 228 行
+- [js/sounds/index.js](js/sounds/index.js) … 72 行
+- [js/stagepick.js](js/stagepick.js) … 348 行
+- [js/startguide.js](js/startguide.js) … 207 行
+- [js/suitui.js](js/suitui.js) … 36 行
+- [js/tanktext.js](js/tanktext.js) … 29 行
+- [js/tateguide.js](js/tateguide.js) … 23 行
+- [js/textframe.js](js/textframe.js) … 190 行
+- [js/titlescene.js](js/titlescene.js) … 107 行
+- [js/titlesum.js](js/titlesum.js) … 49 行
+- [js/torokkotext.js](js/torokkotext.js) … 30 行
+- [js/touch.js](js/touch.js) … 122 行
+- [js/view.js](js/view.js) … 256 行
+- [js/view/beams.js](js/view/beams.js) … 66 行
+- [js/view/blast.js](js/view/blast.js) … 310 行
+- [js/view/bosses/dekakoro.js](js/view/bosses/dekakoro.js) … 400 行
+- [js/view/bosses/dekakoroact.js](js/view/bosses/dekakoroact.js) … 169 行
+- [js/view/bosses/dekakoroheal.js](js/view/bosses/dekakoroheal.js) … 153 行
+- [js/view/bosses/dekakoroparts.js](js/view/bosses/dekakoroparts.js) … 174 行
+- [js/view/bosses/dekamogu.js](js/view/bosses/dekamogu.js) … 293 行
+- [js/view/bosses/dekamoguact.js](js/view/bosses/dekamoguact.js) … 178 行
+- [js/view/bosses/dekamogufx.js](js/view/bosses/dekamogufx.js) … 199 行
+- [js/view/bosses/dekamoguheal.js](js/view/bosses/dekamoguheal.js) … 151 行
+- [js/view/bosses/dekamoguparts.js](js/view/bosses/dekamoguparts.js) … 177 行
+- [js/view/bosses/dekatate.js](js/view/bosses/dekatate.js) … 226 行
+- [js/view/bosses/dekatateact.js](js/view/bosses/dekatateact.js) … 299 行
+- [js/view/bosses/dekatateheal.js](js/view/bosses/dekatateheal.js) … 132 行
+- [js/view/bosses/dekatateparts.js](js/view/bosses/dekatateparts.js) … 193 行
+- [js/view/bosses/ikari.js](js/view/bosses/ikari.js) … 388 行
+- [js/view/bosses/ikariheal.js](js/view/bosses/ikariheal.js) … 270 行
+- [js/view/bosses/ikariparts.js](js/view/bosses/ikariparts.js) … 347 行
+- [js/view/bosses/index.js](js/view/bosses/index.js) … 307 行
+- [js/view/bosses/last.js](js/view/bosses/last.js) … 370 行
+- [js/view/bosses/lastheal.js](js/view/bosses/lastheal.js) … 160 行
+- [js/view/bosses/lastparts.js](js/view/bosses/lastparts.js) … 195 行
+- [js/view/bosses/mid.js](js/view/bosses/mid.js) … 381 行
+- [js/view/bosses/midparts.js](js/view/bosses/midparts.js) … 101 行
+- [js/view/bosses/taabin.js](js/view/bosses/taabin.js) … 286 行
+- [js/view/bosses/taabinact.js](js/view/bosses/taabinact.js) … 209 行
+- [js/view/bosses/taabinheal.js](js/view/bosses/taabinheal.js) … 142 行
+- [js/view/bosses/taabinparts.js](js/view/bosses/taabinparts.js) … 304 行
+- [js/view/bosses/taisho.js](js/view/bosses/taisho.js) … 401 行
+- [js/view/bosses/taishoact.js](js/view/bosses/taishoact.js) … 116 行
+- [js/view/bosses/taishofx.js](js/view/bosses/taishofx.js) … 51 行
+- [js/view/bosses/taishoheal.js](js/view/bosses/taishoheal.js) … 143 行
+- [js/view/bosses/taishoparts.js](js/view/bosses/taishoparts.js) … 175 行
+- [js/view/bossfx.js](js/view/bossfx.js) … 126 行
+- [js/view/camera.js](js/view/camera.js) … 99 行
+- [js/view/colors.js](js/view/colors.js) … 23 行
+- [js/view/crates.js](js/view/crates.js) … 356 行
+- [js/view/cratesfx.js](js/view/cratesfx.js) … 89 行
+- [js/view/cratesui.js](js/view/cratesui.js) … 108 行
+- [js/view/den.js](js/view/den.js) … 230 行
+- [js/view/edgemark.js](js/view/edgemark.js) … 77 行
+- [js/view/events/fence.js](js/view/events/fence.js) … 306 行
+- [js/view/events/housou.js](js/view/events/housou.js) … 149 行
+- [js/view/events/housouflx.js](js/view/events/housouflx.js) … 149 行
+- [js/view/events/index.js](js/view/events/index.js) … 32 行
+- [js/view/events/kin.js](js/view/events/kin.js) … 247 行
+- [js/view/events/kinfx.js](js/view/events/kinfx.js) … 247 行
+- [js/view/events/maigo.js](js/view/events/maigo.js) … 230 行
+- [js/view/events/maigofx.js](js/view/events/maigofx.js) … 196 行
+- [js/view/events/rain.js](js/view/events/rain.js) … 209 行
+- [js/view/events/rainfx.js](js/view/events/rainfx.js) … 98 行
+- [js/view/events/roller.js](js/view/events/roller.js) … 136 行
+- [js/view/events/rollerfx.js](js/view/events/rollerfx.js) … 220 行
+- [js/view/events/rollerghost.js](js/view/events/rollerghost.js) … 120 行
+- [js/view/events/torokko.js](js/view/events/torokko.js) … 175 行
+- [js/view/events/torokkofx.js](js/view/events/torokkofx.js) … 223 行
+- [js/view/fanhop.js](js/view/fanhop.js) … 117 行
+- [js/view/fixed.js](js/view/fixed.js) … 285 行
+- [js/view/fusions/index.js](js/view/fusions/index.js) … 28 行
+- [js/view/fusions/kaminari.js](js/view/fusions/kaminari.js) … 219 行
+- [js/view/fusions/koujitai.js](js/view/fusions/koujitai.js) … 248 行
+- [js/view/fusions/koujitaiact.js](js/view/fusions/koujitaiact.js) … 78 行
+- [js/view/fusions/tatsumaki.js](js/view/fusions/tatsumaki.js) … 81 行
+- [js/view/fusions/tatsumakiact.js](js/view/fusions/tatsumakiact.js) … 51 行
+- [js/view/fusions/tatsumakifx.js](js/view/fusions/tatsumakifx.js) … 117 行
+- [js/view/fx.js](js/view/fx.js) … 398 行
+- [js/view/geom.js](js/view/geom.js) … 84 行
+- [js/view/ground.js](js/view/ground.js) … 210 行
+- [js/view/horde.js](js/view/horde.js) … 109 行
+- [js/view/items/battery.js](js/view/items/battery.js) … 269 行
+- [js/view/items/bell.js](js/view/items/bell.js) … 249 行
+- [js/view/items/goldscrew.js](js/view/items/goldscrew.js) … 160 行
+- [js/view/items/helmet.js](js/view/items/helmet.js) … 247 行
+- [js/view/items/icons.js](js/view/items/icons.js) … 121 行
+- [js/view/items/lift.js](js/view/items/lift.js) … 389 行
+- [js/view/items/liftfly.js](js/view/items/liftfly.js) … 206 行
+- [js/view/items/magcan.js](js/view/items/magcan.js) … 193 行
+- [js/view/items/pump.js](js/view/items/pump.js) … 239 行
+- [js/view/kinds/baku.js](js/view/kinds/baku.js) … 243 行
+- [js/view/kinds/bara.js](js/view/kinds/bara.js) … 215 行
+- [js/view/kinds/bis.js](js/view/kinds/bis.js) … 301 行
+- [js/view/kinds/bolt.js](js/view/kinds/bolt.js) … 75 行
+- [js/view/kinds/don.js](js/view/kinds/don.js) … 201 行
+- [js/view/kinds/flash.js](js/view/kinds/flash.js) … 13 行
+- [js/view/kinds/gotsu.js](js/view/kinds/gotsu.js) … 192 行
+- [js/view/kinds/hane.js](js/view/kinds/hane.js) … 209 行
+- [js/view/kinds/index.js](js/view/kinds/index.js) … 144 行
+- [js/view/kinds/koro.js](js/view/kinds/koro.js) … 355 行
+- [js/view/kinds/mini.js](js/view/kinds/mini.js) … 140 行
+- [js/view/kinds/mogu.js](js/view/kinds/mogu.js) … 333 行
+- [js/view/kinds/nao.js](js/view/kinds/nao.js) … 76 行
+- [js/view/kinds/naoact.js](js/view/kinds/naoact.js) … 196 行
+- [js/view/kinds/naoparts.js](js/view/kinds/naoparts.js) … 132 行
+- [js/view/kinds/tate.js](js/view/kinds/tate.js) … 44 行
+- [js/view/kinds/tateact.js](js/view/kinds/tateact.js) … 92 行
+- [js/view/kinds/tateparts.js](js/view/kinds/tateparts.js) … 129 行
+- [js/view/kit.js](js/view/kit.js) … 216 行
+- [js/view/layers.js](js/view/layers.js) … 35 行
+- [js/view/level.js](js/view/level.js) … 125 行
+- [js/view/lights.js](js/view/lights.js) … 42 行
+- [js/view/marchmark.js](js/view/marchmark.js) … 74 行
+- [js/view/marks.js](js/view/marks.js) … 321 行
+- [js/view/player.js](js/view/player.js) … 219 行
+- [js/view/playerbuild.js](js/view/playerbuild.js) … 372 行
+- [js/view/playerghost.js](js/view/playerghost.js) … 101 行
+- [js/view/rivets.js](js/view/rivets.js) … 158 行
+- [js/view/screwbonus.js](js/view/screwbonus.js) … 134 行
+- [js/view/screws.js](js/view/screws.js) … 238 行
+- [js/view/screwtrail.js](js/view/screwtrail.js) … 65 行
+- [js/view/shots.js](js/view/shots.js) … 100 行
+- [js/view/sky.js](js/view/sky.js) … 90 行
+- [js/view/stages/belts.js](js/view/stages/belts.js) … 121 行
+- [js/view/stages/bigboxes.js](js/view/stages/bigboxes.js) … 137 行
+- [js/view/stages/clouds.js](js/view/stages/clouds.js) … 240 行
+- [js/view/stages/fans.js](js/view/stages/fans.js) … 359 行
+- [js/view/stages/fanslift.js](js/view/stages/fanslift.js) … 135 行
+- [js/view/stages/index.js](js/view/stages/index.js) … 58 行
+- [js/view/stages/machine.js](js/view/stages/machine.js) … 393 行
+- [js/view/stages/machineface.js](js/view/stages/machineface.js) … 93 行
+- [js/view/stages/machineparts.js](js/view/stages/machineparts.js) … 135 行
+- [js/view/stages/okujo.js](js/view/stages/okujo.js) … 49 行
+- [js/view/stages/port.js](js/view/stages/port.js) … 55 行
+- [js/view/stages/portmove.js](js/view/stages/portmove.js) … 320 行
+- [js/view/stages/portprops.js](js/view/stages/portprops.js) … 234 行
+- [js/view/stages/portship.js](js/view/stages/portship.js) … 121 行
+- [js/view/stages/portwave.js](js/view/stages/portwave.js) … 398 行
+- [js/view/stages/portwave2.js](js/view/stages/portwave2.js) … 324 行
+- [js/view/stages/portwave3.js](js/view/stages/portwave3.js) … 111 行
+- [js/view/stages/quay.js](js/view/stages/quay.js) … 236 行
+- [js/view/stages/racks.js](js/view/stages/racks.js) … 255 行
+- [js/view/stages/roof.js](js/view/stages/roof.js) … 239 行
+- [js/view/stages/sea.js](js/view/stages/sea.js) … 99 行
+- [js/view/stages/soko.js](js/view/stages/soko.js) … 221 行
+- [js/view/stages/sokofloor.js](js/view/stages/sokofloor.js) … 149 行
+- [js/view/stages/yard.js](js/view/stages/yard.js) … 99 行
+- [js/view/suit.js](js/view/suit.js) … 71 行
+- [js/view/tanks.js](js/view/tanks.js) … 284 行
+- [js/view/tools.js](js/view/tools.js) … 394 行
+- [js/view/tools2.js](js/view/tools2.js) … 365 行
+- [js/view/town.js](js/view/town.js) … 213 行
+- [js/view/townedge.js](js/view/townedge.js) … 198 行
+- [js/view/townmove.js](js/view/townmove.js) … 277 行
+
+使っている部品 (AI が書いた物ではありません):
+
+- three.js r187 (3D を描く部品) … MIT ライセンス ([全文](vendor/three/LICENSE))
+
+## AI に渡した文
+
+- [いつもの決まり (毎回付けた文)](prompts/rules.md)
+- [1 個目の頼み (動かなかった工具を直す)](prompts/order-001.md)
+- [港の大波の頼み](prompts/order-034.md)
+- [最後の頼み (数の表が付いた例)](prompts/order-097m.md)
+
+213 個の頼みのうち、見本として 3 個を置いています。`/work/` は、AI が作業した箱の中の場所です。

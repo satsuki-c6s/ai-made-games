@@ -1,0 +1,64 @@
+/* 022: 始めの 10 秒の案内 (js/startguide.js。097 まで js/guide.js)。字は 18px より大きく、濃いふち。 */
+#guide {
+  position: fixed; inset: 0; pointer-events: none;
+  font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
+  user-select: none;
+}
+
+/* 1) キーの絵: 十字に並べた 4 つの丸い四角 (44px・クリーム・濃いふち 4px)。 */
+#guide-keys {
+  position: absolute; transform: translate(-50%, 0);
+  text-align: center;
+}
+#guide-keys.fade { opacity: 0; transition: opacity 0.4s linear; }
+#guide-kgrid {
+  display: grid;
+  grid-template-columns: repeat(3, 52px);
+  grid-template-rows: repeat(3, 52px);
+  justify-content: center;
+}
+.gkey {
+  width: 44px; height: 44px; box-sizing: border-box;
+  align-self: center; justify-self: center;
+  background: #fff6df;
+  border: 4px solid #26221c; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px; font-weight: 800; color: #26221c;
+}
+/* 押したキーは橙に光る。 */
+.gkey.lit {
+  background: #ff8a1f;
+  box-shadow: 0 0 14px rgba(255, 138, 31, 0.95);
+}
+.g-up { grid-column: 2; grid-row: 1; }
+.g-left { grid-column: 1; grid-row: 2; }
+.g-right { grid-column: 3; grid-row: 2; }
+.g-down { grid-column: 2; grid-row: 3; }
+
+/* 字は白 + 濃いふち (6px)。094c: 字の大きさは CSS の変数 (--txt-scale。大きい = 1.2)。 */
+#guide-move {
+  margin-top: 10px;
+  font-size: calc(26px * var(--txt-scale)); font-weight: 800; color: #ffffff; white-space: nowrap;
+  text-shadow:
+    -3px -3px 0 #26221c, 3px -3px 0 #26221c, -3px 3px 0 #26221c, 3px 3px 0 #26221c,
+    -3px 0 0 #26221c, 3px 0 0 #26221c, 0 -3px 0 #26221c, 0 3px 0 #26221c;
+}
+
+/* 2) 床の黄色い矢印 (js/startguide.js が left/top/rotate で置く)。長さは 90px まで。 */
+#guide-arrow {
+  position: absolute; width: 90px; height: 46px;
+  display: none;
+}
+#guide-arrow.on { display: block; }
+#guide-arrow svg { display: block; filter: drop-shadow(0 2px 2px rgba(24, 20, 14, 0.4)); }
+
+/* 主人公の上の字 (24px。094c: --txt-scale 倍)。 */
+#guide-screwtext {
+  position: absolute; transform: translate(-50%, -100%);
+  display: none;
+  font-size: calc(24px * var(--txt-scale)); font-weight: 800; color: #ffffff; white-space: nowrap;
+  text-shadow:
+    -3px -3px 0 #26221c, 3px -3px 0 #26221c, -3px 3px 0 #26221c, 3px 3px 0 #26221c,
+    -3px 0 0 #26221c, 3px 0 0 #26221c, 0 -3px 0 #26221c, 0 3px 0 #26221c;
+}
+#guide-screwtext.on { display: block; }

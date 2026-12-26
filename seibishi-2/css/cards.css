@@ -1,0 +1,232 @@
+/* 3 択の札 (020)。大きな札 3 枚 (1 枚 300×380 @1280×720)。
+   地クリーム #fff6df・角丸 22px・濃い #2a2230 の 5px のふち。
+   ひもの穴・鉄板の模様・びょう・かすれた線・角の欠けは全部やめた。
+   札の後ろの遊びの画面は黒 25% で少しだけ暗くする。 */
+
+/* 札の後ろの遊びの画面を少しだけ暗くする (黒 25%)。
+   画面の明るさの平均は 110〜190 の間に収まる。 */
+#screen-choice { background: rgba(0, 0, 0, 0.25); }
+
+#cards {
+  display: flex; gap: 30px;
+  justify-content: center; align-items: flex-start;
+}
+
+.tag {
+  position: relative; pointer-events: auto; cursor: pointer;
+  width: 300px; height: 380px; box-sizing: border-box;
+  background: #fff6df;
+  border: 5px solid #2a2230;
+  border-radius: 22px;
+  overflow: hidden;
+  display: flex; flex-direction: column; align-items: center;
+  box-shadow: 0 6px 14px rgba(20, 16, 12, 0.30);
+  /* 下から 0.18 秒で上がって出る (1 枚ずつ 0.05 秒ずらす)。 */
+  animation: cardin 0.18s ease-out both;
+  color: #2a2230; text-shadow: none;
+}
+.tag:nth-child(1) { animation-delay: 0s; }
+.tag:nth-child(2) { animation-delay: 0.05s; }
+.tag:nth-child(3) { animation-delay: 0.10s; }
+@keyframes cardin {
+  from { transform: translateY(80px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+/* 選んでいる札 (またはマウスを乗せた札): 10px 上がり、
+   黄色 #ffd02e の太いふち (6px) と影。 */
+.tag.sel, .tag:hover {
+  transform: translateY(-10px);
+  box-shadow: 0 0 0 6px #ffd02e, 0 12px 26px rgba(20, 16, 12, 0.40);
+  z-index: 2;
+}
+
+/* 選んだ瞬間: 1.08 倍になって白く光り、0.15 秒で消える (main.js が .picked)。 */
+.tag.picked {
+  animation: pickflash 0.15s ease-in forwards;
+  pointer-events: none;
+}
+@keyframes pickflash {
+  0% { transform: scale(1); filter: brightness(1); opacity: 1; }
+  55% { transform: scale(1.08); filter: brightness(2.4); opacity: 1; }
+  100% { transform: scale(1.08); filter: brightness(3); opacity: 0; }
+}
+
+/* 上の 4 割: 工具の色の面 (色は js/cards.js の CARD_COLOR)。絵を 120px で。 */
+.tag-panel {
+  flex: none; width: 100%; height: 152px;
+  display: flex; align-items: center; justify-content: center;
+}
+.tag-icon { display: block; width: 120px; height: 92px; }
+
+/* 札の印 (上の角): 新しい工具は緑の丸い札、2 段目からは「Lv n → n+1」。 */
+.tag-badge {
+  position: absolute; top: 10px; right: 10px; z-index: 2;
+  padding: 3px 12px;
+  font-size: 18px; font-weight: 800; line-height: 1.4;
+  color: #2a2230; background: #fff6df;
+  border: 3px solid #2a2230; border-radius: 999px;
+  white-space: nowrap;
+}
+.tag-badge.new { color: #ffffff; background: #2f9e6b; }
+
+/* キーの番号 (左の上の丸)。 */
+.tag-key {
+  position: absolute; top: 10px; left: 10px; z-index: 2;
+  width: 40px; height: 40px; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px; font-weight: 800;
+  color: #fff6df; background: #2a2230;
+  border-radius: 50%;
+}
+
+/* 名前: 30px の太い字。 */
+.tag-name {
+  margin-top: 12px;
+  font-size: 30px; font-weight: 800; text-align: center;
+}
+
+/* 何が良くなるか 1 行: 大きく (24px)。 */
+.tag-what {
+  margin-top: 8px; padding: 0 12px;
+  font-size: 24px; font-weight: 700; text-align: center;
+  line-height: 1.3;
+}
+/* 新しい方の数: 橙 #e8590c で大きく (32px)。 */
+.wnew { font-size: 32px; font-weight: 900; color: #e8590c; }
+
+/* 段の丸 5 つ: 今の段まで金色。新しく点く 1 つ (next) は
+   ゆっくり明るくなったり戻る (1 秒に 1 回)。 */
+.tag-pips {
+  display: flex; gap: 9px; justify-content: center;
+  margin-top: auto; margin-bottom: 18px;
+}
+.pip {
+  width: 20px; height: 20px; box-sizing: border-box;
+  border: 3px solid #2a2230; border-radius: 50%;
+  background: #e8dfc8;
+}
+.pip.on { background: #ffc21a; }
+.pip.next { animation: pipglow 1s ease-in-out infinite; }
+@keyframes pipglow {
+  0%, 100% { background: #fff6df; box-shadow: none; }
+  50% { background: #ffd02e; box-shadow: 0 0 9px rgba(255, 208, 46, 0.85); }
+}
+/* ===== 090: 金の合体札 =====
+   地は金 #ffc83a → #fff0b0 の斜めのぼかし・濃い #4a2f08 のふち 6px の
+   外に白い光のふち。上に赤い「合体!」リボン (白い字 26px)。
+   2 つの工具の絵が左右からまん中へ寄って重なり、新しい絵になる
+   (0.6 秒・1 回)。札のまわりにきらきら。名前は 28px・説明は 2 行。 */
+.tag.fusion {
+  background: linear-gradient(135deg, #ffc83a 0%, #fff0b0 100%);
+  border: 6px solid #4a2f08;
+  box-shadow: 0 0 0 4px #ffffff, 0 0 20px rgba(255, 240, 176, 0.95),
+    0 6px 14px rgba(20, 16, 12, 0.30);
+  /* リボンを札の上のふちへ半分はみ出させる (090e)。 */
+  overflow: visible;
+}
+.tag.fusion.sel, .tag.fusion:hover {
+  box-shadow: 0 0 0 6px #ffd02e, 0 0 26px rgba(255, 240, 176, 1),
+    0 12px 26px rgba(20, 16, 12, 0.40);
+}
+.tag.fusion .tag-name { font-size: 28px; }
+/* 説明は 2 行 (js/fusioncard.js の \n で分ける)。 */
+.tag.fusion .tag-what { font-size: 20px; line-height: 1.4; margin-top: 10px;
+  white-space: pre-line; }
+
+/* 赤いリボン (札の上のふちから半分はみ出す。少しかたむけたまま。
+   左の番号の丸「3」とは重ならない)。 */
+.fusion-ribbon {
+  position: absolute; top: -20px; left: 50%; z-index: 3;
+  transform: translateX(-50%) rotate(-3deg);
+  padding: 4px 22px;
+  background: #ff5a4a;
+  border: 3px solid #4a2f08; border-radius: 10px;
+  color: #ffffff; font-size: 26px; font-weight: 900; white-space: nowrap;
+  box-shadow: 0 3px 6px rgba(20, 16, 12, 0.35);
+}
+
+/* 合体の面: 工具の絵 2 つ + 白いはじけ + 金の星の新しい絵。
+   絵は札の上から 52〜150px のまん中 (高さ 96px) に置く (090e)。 */
+.fusion-panel { position: relative; }
+.fusion-ico {
+  position: absolute; left: 50%; top: 101px;
+  width: 125px; height: 96px;
+  margin: -48px 0 0 -62.5px;
+}
+.fusion-ico-l { animation: fusl 0.4s ease-in both; }
+.fusion-ico-r { animation: fusrr 0.4s ease-in both; }
+@keyframes fusl {
+  0% { transform: translateX(-190px) rotate(-25deg); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translateX(-26px) rotate(-8deg); opacity: 1; }
+}
+@keyframes fusrr {
+  0% { transform: translateX(190px) rotate(25deg); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translateX(26px) rotate(8deg); opacity: 1; }
+}
+/* 重なった時の白い光のはじけ (0.35〜0.65 秒・1 回)。 */
+.fusion-flash {
+  position: absolute; left: 50%; top: 101px;
+  width: 150px; height: 150px; margin: -75px 0 0 -75px;
+  background: radial-gradient(circle, #ffffff 0%, rgba(255, 255, 255, 0) 70%);
+  opacity: 0;
+  animation: fusflash 0.3s ease-out 0.35s both;
+}
+@keyframes fusflash {
+  0% { opacity: 0; transform: scale(0.3); }
+  40% { opacity: 1; transform: scale(1.15); }
+  100% { opacity: 0; transform: scale(1.5); }
+}
+/* 新しい絵: 金の星のしるし (0.5 秒から 1 回ではねて出る)。 */
+.fusion-emblem {
+  position: absolute; left: 50%; top: 101px;
+  width: 72px; height: 72px; margin: -36px 0 0 -36px;
+  background: linear-gradient(160deg, #fff0b0, #ffc83a);
+  clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%,
+    50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+  filter: drop-shadow(0 0 6px rgba(255, 240, 176, 0.9));
+  opacity: 0;
+  animation: fuspop 0.25s ease-out 0.45s both;
+}
+@keyframes fuspop {
+  0% { opacity: 0; transform: scale(0.2); }
+  70% { opacity: 1; transform: scale(1.25); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+/* 札のまわりのきらきら (6 個・ゆっくりまたたぶ。1 秒に 3 回より遅い)。 */
+.fusion-spark {
+  position: absolute; z-index: 4;
+  width: 18px; height: 18px;
+  background: #ffffff;
+  clip-path: polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%,
+    50% 100%, 38% 62%, 0% 50%, 38% 38%);
+  opacity: 0;
+  animation: fusspark 1.2s ease-in-out infinite;
+}
+@keyframes fusspark {
+  0%, 100% { opacity: 0; transform: scale(0.4) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1) rotate(45deg); }
+}
+.fs0 { left: 10px; top: 60px; animation-delay: 0s; }
+.fs1 { right: 12px; top: 96px; animation-delay: 0.2s; }
+.fs2 { left: 16px; bottom: 90px; animation-delay: 0.4s; }
+.fs3 { right: 14px; bottom: 60px; animation-delay: 0.6s; }
+.fs4 { left: 46%; top: 150px; animation-delay: 0.8s; }
+.fs5 { left: 30%; bottom: 24px; animation-delay: 1s; }
+
+/* 札の下の空いた所: 元になった 2 つの工具の名前 (16px・茶色 #7a4a12)。 */
+.fusion-from {
+  margin-top: auto; margin-bottom: 12px; padding: 0 12px;
+  font-size: 16px; font-weight: 700; text-align: center;
+  color: #7a4a12;
+}
+
+/* 090: 左上の工具の一覧の、金のふちの丸 (合体)。 */
+.tool-tag.fusion {
+  border-color: #ffc83a;
+  box-shadow: 0 0 8px rgba(255, 240, 176, 0.95);
+}
+.tool-fusion-ico { width: 40px; height: 40px; display: block; }
