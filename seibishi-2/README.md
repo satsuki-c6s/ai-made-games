@@ -16,6 +16,7 @@
 - このバージョン: 213 個目の頼みの後の物 (最後のバージョン)
 - 動くだけで攻撃が出る、よく知られた遊びの型を使っています
 - 作った時の動画: https://youtu.be/QORHX0Gx-XM
+- 記事: https://note.com/happy_hound3166/n/nb6f6b2efa8aa
 
 分かっている事:
 
