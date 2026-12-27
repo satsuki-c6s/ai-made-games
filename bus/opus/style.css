@@ -1,0 +1,81 @@
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #39424c;
+}
+
+#stage {
+  position: fixed;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 音を消すボタン。横長では、鏡の右の空いた所に入る大きさにする。 */
+#mute {
+  position: fixed;
+  top: 10px;
+  right: 1vw;
+  box-sizing: border-box;
+  width: clamp(32px, 5vw, 44px);
+  height: clamp(32px, 5vw, 44px);
+  margin: 0;
+  padding: 5px;
+  border: 2px solid rgba(217, 165, 32, 0.55);
+  border-radius: 50%;
+  background: rgba(48, 54, 60, 0.85);
+  color: #e3cf9a;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 縦長では、鏡が横いっぱいに近いので、鏡のすぐ下に置く。 */
+@media (orientation: portrait) {
+  #mute {
+    top: 18%;
+    right: 8px;
+    width: 40px;
+    height: 40px;
+  }
+}
+
+#mute svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+#mute .speaker {
+  fill: currentColor;
+}
+
+#mute .cross {
+  display: none;
+}
+
+#mute[aria-pressed="true"] .wave {
+  display: none;
+}
+
+#mute[aria-pressed="true"] .cross {
+  display: inline;
+}
