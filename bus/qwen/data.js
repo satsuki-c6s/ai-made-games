@@ -10,7 +10,7 @@ window.BUS = {
 "tags": {"green": {"img": "img/tag_green.webp", "size": [200, 200], "color": "#2f9e5b", "name": "緑の札"}, "red": {"img": "img/tag_red.webp", "size": [200, 200], "color": "#d8413a", "name": "赤い札"}},
 "cast": {
   "A_m": {"name": "犬の顔の客", "monster": true, "level": "vary", "img": "img/A_m.webp", "size": [540, 900], "height": 1.031, "face": [0.22, 0, 0.78, 0.36], "clue": [0.33, 0.01, 0.67, 0.23], "tagAt": [0.5, 0.38], "alt": {"img": "img/A_m_2.webp", "shadow": [0.45, 0.22, 2], "clear": [0.18, 0.7]}},
-  "A_h": {"name": "犬の着ぐるみの人 (顔にファスナー)", "monster": false, "level": "vary", "img": "img/A_h.webp", "size": [540, 900], "height": 1.031, "face": [0.22, 0, 0.78, 0.38], "clue": [0.33, 0, 0.67, 0.36]},
+  "A_h": {"name": "犬の着ぐるみの人 (顔の所があいている)", "monster": false, "level": "vary", "img": "img/A_h.webp", "size": [540, 900], "height": 1.031, "face": [0.22, 0, 0.78, 0.38], "clue": [0.39, 0.04, 0.64, 0.23]},
   "A2_h": {"name": "犬の着ぐるみの頭を脇にかかえた人", "monster": false, "level": "vary", "img": "img/A2_h.webp", "size": [540, 900], "height": 1.031, "face": [0.2, 0, 1, 0.72], "clue": [0.33, 0, 1, 0.68]},
   "B_m": {"name": "包丁をむき出しで持つ人", "monster": true, "level": "vary", "img": "img/B_m.webp", "size": [288, 900], "height": 1.408, "face": [0, 0.1, 1, 0.62], "clue": [0.14, 0.06, 0.42, 0.3], "tagAt": [0.56, 0.52], "alt": {"img": "img/B_m_2.webp", "shadow": [0.5, 0.5, 1], "clear": [0.35, 1.1]}},
   "B_h": {"name": "電波を探してスマホをかかげる人", "monster": false, "level": "vary", "img": "img/B_h.webp", "size": [288, 900], "height": 1.408, "face": [0, 0.1, 1, 0.62], "clue": [0.1, 0.14, 0.42, 0.34], "alt": {"img": "img/B_h_2.webp", "shadow": [0.3, 0.31, 3], "clear": [0.31, 0.31]}},
