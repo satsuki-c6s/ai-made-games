@@ -10,8 +10,8 @@
 
 | ゲーム | 作った AI | 使った PC | 時間 | |
 |---|---|---|---|---|
-| [霧のバス (家の PC の AI のバージョン)](bus/) | Qwen4-35B-A3B | RTX 5080 (16GB) の PC 1 台 | 頼み 22 回 | [遊ぶ](https://satsuki-c6s.github.io/ai-made-games/bus/qwen/) |
-| [霧のバス (Opus 5.6 のバージョン)](bus/) | Claude Opus 5.6 | (ネットの向こう) | 頼み 12 回 | [遊ぶ](https://satsuki-c6s.github.io/ai-made-games/bus/opus/) |
+| [霧のバス (家の PC の AI のバージョン)](bus/) | Qwen4-35B-A3B | RTX 5080 (16GB) の PC 1 台 | 頼み 22 回 | [遊ぶ](https://satsuki-c6s.github.io/ai-made-games/bus/qwen/) ・ [動画](https://youtu.be/svFPfKKQNbU) |
+| [霧のバス (Opus 5.6 のバージョン)](bus/) | Claude Opus 5.6 | (ネットの向こう) | 頼み 12 回 | [遊ぶ](https://satsuki-c6s.github.io/ai-made-games/bus/opus/) ・ [動画](https://youtu.be/svFPfKKQNbU) |
 | [整備士ひとり、ロボ一万](seibishi-2/) | Qwen4-35B-A3B | RTX 5080 (16GB) の PC 1 台 | 約 15 時間 | [遊ぶ](https://satsuki-c6s.github.io/ai-made-games/seibishi-2/) ・ [動画](https://youtu.be/QORHX0Gx-XM) |
 | [ころころ鏡もち](mochi/) | Qwen4-35B-A3B | RTX 5080 (16GB) の PC 1 台 | 10 時間 | [遊ぶ](https://satsuki-c6s.github.io/ai-made-games/mochi/) ・ [動画](https://youtu.be/F1IkjPSQrEA) |
 | [ころころ鏡もち (RTX 5060 Ti の PC で作った物)](mochi-5060ti/) | Qwen4-35B-A3B | RTX 5060 Ti (16GB) の PC 1 台 | 10 時間 | [遊ぶ](https://satsuki-c6s.github.io/ai-made-games/mochi-5060ti/) ・ [動画](https://youtu.be/G8hD07VfnNs) |
