@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>カワウソの島</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #a8d4ef; }
+  #app { position: fixed; inset: 0; }
+  #app canvas { display: block; }
+  #ui {
+    position: fixed; inset: 0; pointer-events: none;
+    font-family: "Arial Rounded MT Bold", "Hiragino Maru Gothic ProN",
+                 "Yu Gothic UI", "Zen Maru Gothic", sans-serif;
+    transition: opacity 0.6s ease;
+  }
+  body.playing #ui, body.hideText #ui { opacity: 0; }
+  .outline {
+    color: #fff;
+    text-shadow:
+      -3px -3px 0 #4a3826, 3px -3px 0 #4a3826, -3px 3px 0 #4a3826, 3px 3px 0 #4a3826,
+      0 -4px 0 #4a3826, 0 4px 0 #4a3826, -4px 0 0 #4a3826, 4px 0 0 #4a3826,
+      0 6px 14px rgba(40, 30, 10, 0.35);
+    letter-spacing: 0.08em;
+  }
+  #title {
+    /* top-left sky corner: smaller, clear of the tower (back right) and trees */
+    position: absolute; top: 5.5%; left: 4.5%; text-align: left;
+    font-size: min(5.6vh, 4.2vw); font-weight: 900;
+  }
+  #hint {
+    position: absolute; bottom: 7%; left: 0; right: 0; text-align: center;
+    font-size: min(4.2vh, 3vw); font-weight: 800;
+    animation: pulse 2.2s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="ui">
+  <div id="title" class="outline">カワウソの島</div>
+  <div id="hint" class="outline">Enter で はじめる</div>
+</div>
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three/three.module.js",
+    "three/addons/": "./vendor/three/addons/",
+    "rapier": "./vendor/rapier/rapier.mjs"
+  }
+}
+</script>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>

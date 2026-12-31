@@ -2,6 +2,14 @@
 
 変えてよいのは、部品の置き場を指す道だけ。それ以外は 1 字も変えない。
 
+## kawauso (カワウソの島)
+
+変えた行は 0。README.md のほかの全部の file が、元の file と同じ sha256。README.md は、置く時に足した説明。
+
+部品 (AI に渡した物。AI は書いていない): `vendor/three/` = three.js 0.187.0 (MIT)・`vendor/rapier/` = Rapier 0.21.0 (Apache-2.0)
+
+外した file (遊ぶ時に使わない、AI が自分の確かめに書いたプログラムと、部品の使っていない所): `tools/`・`vendor/three/addons/`・`vendor/three/README.md`・`vendor/rapier/README.md`
+
 ## bus (霧のバス)
 
 変えた行は 0。qwen/・opus/ の全部の file が、元の file と同じ sha256。
